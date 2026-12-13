@@ -1,0 +1,178 @@
+{
+  "frame_size": [
+    96,
+    96
+  ],
+  "origin": [
+    48,
+    80
+  ],
+  "note": "origin = point between the feet on the ground. Side view faces left: flip for right.",
+  "animations": {
+    "idle": {
+      "loop": true,
+      "durations_ms": [
+        400,
+        350,
+        350,
+        350,
+        70,
+        70,
+        70,
+        450,
+        90,
+        350
+      ],
+      "frames": 10,
+      "strips": {
+        "front": "husband_idle_front.png",
+        "side": "husband_idle_side.png",
+        "back": "husband_idle_back.png"
+      }
+    },
+    "walk": {
+      "loop": true,
+      "durations_ms": [
+        130,
+        130,
+        130,
+        130
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_walk_front.png",
+        "side": "husband_walk_side.png",
+        "back": "husband_walk_back.png"
+      }
+    },
+    "run": {
+      "loop": true,
+      "durations_ms": [
+        85,
+        85,
+        85,
+        85
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_run_front.png",
+        "side": "husband_run_side.png",
+        "back": "husband_run_back.png"
+      }
+    },
+    "sneak": {
+      "loop": true,
+      "durations_ms": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_sneak_front.png",
+        "side": "husband_sneak_side.png",
+        "back": "husband_sneak_back.png"
+      }
+    },
+    "jump": {
+      "loop": false,
+      "durations_ms": [
+        80,
+        80,
+        170,
+        150,
+        80,
+        90
+      ],
+      "frames": 6,
+      "strips": {
+        "front": "husband_jump_front.png",
+        "side": "husband_jump_side.png",
+        "back": "husband_jump_back.png"
+      },
+      "airborne_frames": [
+        1,
+        3
+      ]
+    },
+    "hit": {
+      "loop": false,
+      "durations_ms": [
+        80,
+        80,
+        80,
+        100
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_hit_front.png",
+        "side": "husband_hit_side.png",
+        "back": "husband_hit_back.png"
+      }
+    },
+    "attack": {
+      "loop": false,
+      "durations_ms": [
+        120,
+        180,
+        90,
+        110,
+        120
+      ],
+      "frames": 5,
+      "strips": {
+        "front": "husband_attack_front.png",
+        "side": "husband_attack_side.png",
+        "back": "husband_attack_back.png"
+      },
+      "spawn_projectile_on_frame": 2
+    },
+    "fart": {
+      "loop": false,
+      "durations_ms": [
+        90,
+        80,
+        170,
+        220
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_fart_front.png",
+        "side": "husband_fart_side.png",
+        "back": "husband_fart_back.png"
+      }
+    },
+    "laugh": {
+      "loop": true,
+      "durations_ms": [
+        90,
+        90,
+        90,
+        90
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "husband_laugh_front.png",
+        "side": "husband_laugh_side.png",
+        "back": "husband_laugh_back.png"
+      }
+    },
+    "death": {
+      "loop": false,
+      "durations_ms": [
+        120,
+        120,
+        70,
+        140,
+        120,
+        120,
+        1200
+      ],
+      "frames": 7,
+      "strips": {
+        "side": "husband_death.png"
+      }
+    }
+  }
+}

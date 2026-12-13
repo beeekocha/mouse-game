@@ -1,0 +1,44 @@
+{
+  "fart_puff": {
+    "file": "fart_puff.png",
+    "frame_size": [
+      40,
+      34
+    ],
+    "frames": 7,
+    "durations_ms": [
+      50,
+      60,
+      80,
+      110,
+      130,
+      150,
+      170
+    ],
+    "origin": [
+      20,
+      20
+    ],
+    "note": "origin = where it comes out (put it at her butt)"
+  },
+  "fart_trail": {
+    "file": "fart_trail.png",
+    "frame_size": [
+      16,
+      16
+    ],
+    "frames": 5,
+    "durations_ms": [
+      50,
+      70,
+      90,
+      110,
+      120
+    ],
+    "origin": [
+      8,
+      8
+    ],
+    "note": "origin = where it comes out (put it at her butt)"
+  }
+}

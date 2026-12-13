@@ -1,0 +1,344 @@
+{
+  "size": [
+    480,
+    320
+  ],
+  "background": "kitchen_bg.png",
+  "floor": [
+    16,
+    64,
+    464,
+    304
+  ],
+  "hint": "WASD move  J tail whip (x3)  K roll  F mega sneeze  Space jump  E use / hold  R retry",
+  "note": "solid = floor footprint [x0, y0, x1, y1]; props and actors are drawn in order of their front edge (base); overlays are drawn right after the prop they are attached to; decor is wall stuff",
+  "props": [
+    {
+      "name": "fridge",
+      "image": "prop_fridge.png",
+      "pos": [
+        74,
+        0
+      ],
+      "solid": [
+        76,
+        64,
+        122,
+        94
+      ],
+      "base": 94
+    },
+    {
+      "name": "counter_grinder",
+      "image": "prop_counter_grinder.png",
+      "pos": [
+        124,
+        38
+      ],
+      "solid": [
+        124,
+        64,
+        190,
+        92
+      ],
+      "base": 92
+    },
+    {
+      "name": "stove",
+      "image": "prop_stove.png",
+      "pos": [
+        192,
+        28
+      ],
+      "solid": [
+        192,
+        64,
+        254,
+        92
+      ],
+      "base": 92
+    },
+    {
+      "name": "sink",
+      "image": "prop_sink.png",
+      "pos": [
+        256,
+        38
+      ],
+      "solid": [
+        256,
+        64,
+        336,
+        92
+      ],
+      "base": 92
+    },
+    {
+      "name": "shelf",
+      "image": "prop_shelf.png",
+      "pos": [
+        400,
+        0
+      ],
+      "solid": [
+        400,
+        64,
+        462,
+        94
+      ],
+      "base": 94
+    },
+    {
+      "name": "table",
+      "image": "prop_table.png",
+      "pos": [
+        192,
+        146
+      ],
+      "solid": [
+        196,
+        178,
+        284,
+        208
+      ],
+      "base": 208
+    },
+    {
+      "name": "chair_l",
+      "image": "prop_chair_l.png",
+      "pos": [
+        166,
+        160
+      ],
+      "solid": [
+        168,
+        186,
+        190,
+        204
+      ],
+      "base": 204
+    },
+    {
+      "name": "chair_r",
+      "image": "prop_chair_r.png",
+      "pos": [
+        288,
+        160
+      ],
+      "solid": [
+        290,
+        186,
+        312,
+        204
+      ],
+      "base": 204
+    },
+    {
+      "name": "flour",
+      "image": "prop_flour.png",
+      "pos": [
+        20,
+        126
+      ],
+      "solid": [
+        24,
+        150,
+        52,
+        162
+      ],
+      "base": 162
+    },
+    {
+      "name": "bin",
+      "image": "prop_bin.png",
+      "pos": [
+        424,
+        130
+      ],
+      "solid": [
+        426,
+        152,
+        448,
+        162
+      ],
+      "base": 162
+    },
+    {
+      "name": "crate",
+      "image": "prop_crate.png",
+      "pos": [
+        406,
+        232
+      ],
+      "solid": [
+        406,
+        250,
+        446,
+        266
+      ],
+      "base": 266
+    }
+  ],
+  "unsmashable": [
+    "fridge",
+    "counter_grinder",
+    "stove",
+    "sink",
+    "shelf"
+  ],
+  "breakable": {
+    "table": "crumbs:1",
+    "chair_l": null,
+    "chair_r": null,
+    "flour": "flour",
+    "bin": "crumbs:1",
+    "crate": "crumbs:3"
+  },
+  "overlays": {
+    "grinder": {
+      "attach": "counter_grinder",
+      "pos": [
+        160,
+        24
+      ],
+      "frames": [
+        "grinder_0.png",
+        "grinder_1.png",
+        "grinder_2.png",
+        "grinder_3.png"
+      ],
+      "ms": 90
+    },
+    "flame": {
+      "attach": "stove",
+      "pos": [
+        195,
+        34
+      ],
+      "frames": [
+        "flame_0.png",
+        "flame_1.png"
+      ],
+      "ms": 110
+    },
+    "pot": {
+      "attach": "stove",
+      "pos": [
+        196,
+        10
+      ],
+      "frames": [
+        "pot_cold.png",
+        "pot_brew_0.png",
+        "pot_brew_1.png",
+        "pot_ready_0.png",
+        "pot_ready_1.png"
+      ],
+      "ms": 260
+    },
+    "tap": {
+      "attach": "sink",
+      "pos": [
+        288,
+        40
+      ],
+      "frames": [
+        "tap_0.png",
+        "tap_1.png"
+      ],
+      "ms": 80
+    }
+  },
+  "surfaces": {
+    "rug": [
+      297,
+      104,
+      36,
+      9
+    ]
+  },
+  "decor": {
+    "door": {
+      "pos": [
+        22,
+        2
+      ],
+      "frames": [
+        "door_open.png",
+        "door_closed.png",
+        "door_smashed.png"
+      ]
+    }
+  },
+  "light": {
+    "sunbeam": "sunbeam.png"
+  },
+  "fx": {
+    "key_e": "fx_key_e.png",
+    "mug": "item_mug.png",
+    "crumb": "item_crumb.png",
+    "mug_floor_0": "mug_floor_0.png",
+    "mug_floor_1": "mug_floor_1.png",
+    "mug_floor_2": "mug_floor_2.png",
+    "door_closed": "door_closed.png"
+  },
+  "spots": {
+    "note": "points in the room the level script uses",
+    "door_in": [
+      45,
+      70
+    ],
+    "her_landing": [
+      150,
+      122
+    ],
+    "monster_land": [
+      86,
+      200
+    ],
+    "her_fight_start": [
+      330,
+      210
+    ],
+    "grinder": {
+      "use_from": [
+        128,
+        92,
+        194,
+        118
+      ],
+      "icon": [
+        168,
+        2
+      ]
+    },
+    "stove": {
+      "use_from": [
+        196,
+        92,
+        254,
+        118
+      ],
+      "icon": [
+        218,
+        0
+      ],
+      "bar": [
+        223,
+        6
+      ]
+    },
+    "sink": {
+      "use_from": [
+        258,
+        92,
+        336,
+        118
+      ],
+      "icon": [
+        292,
+        22
+      ]
+    }
+  }
+}

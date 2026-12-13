@@ -1,0 +1,456 @@
+{
+  "size": [
+    480,
+    320
+  ],
+  "background": "bedroom_bg.png",
+  "floor": [
+    16,
+    64,
+    464,
+    304
+  ],
+  "note": "solid = floor footprint [x0, y0, x1, y1]; props and actors are drawn in order of their front edge (base); overlays are drawn right after the prop they are attached to; decor is wall stuff behind everything",
+  "props": [
+    {
+      "name": "bed",
+      "image": "prop_bed.png",
+      "pos": [
+        188,
+        8
+      ],
+      "solid": [
+        190,
+        64,
+        290,
+        140
+      ],
+      "base": 140
+    },
+    {
+      "name": "nightstand_candle",
+      "image": "prop_nightstand_candle.png",
+      "pos": [
+        149,
+        20
+      ],
+      "solid": [
+        150,
+        64,
+        184,
+        84
+      ],
+      "base": 84
+    },
+    {
+      "name": "nightstand_clock",
+      "image": "prop_nightstand_clock.png",
+      "pos": [
+        295,
+        20
+      ],
+      "solid": [
+        296,
+        64,
+        330,
+        84
+      ],
+      "base": 84
+    },
+    {
+      "name": "dresser",
+      "image": "prop_dresser.png",
+      "pos": [
+        21,
+        4
+      ],
+      "solid": [
+        22,
+        64,
+        80,
+        88
+      ],
+      "base": 88
+    },
+    {
+      "name": "plant",
+      "image": "prop_plant.png",
+      "pos": [
+        18,
+        114
+      ],
+      "solid": [
+        24,
+        164,
+        50,
+        176
+      ],
+      "base": 176
+    },
+    {
+      "name": "spool",
+      "image": "prop_spool.png",
+      "pos": [
+        370,
+        152
+      ],
+      "solid": [
+        373,
+        190,
+        411,
+        204
+      ],
+      "base": 204
+    },
+    {
+      "name": "cheese",
+      "image": "prop_cheese.png",
+      "pos": [
+        74,
+        212
+      ],
+      "solid": [
+        77,
+        236,
+        115,
+        249
+      ],
+      "base": 249
+    },
+    {
+      "name": "books",
+      "image": "prop_books.png",
+      "pos": [
+        408,
+        258
+      ],
+      "solid": [
+        410,
+        280,
+        450,
+        293
+      ],
+      "base": 293
+    }
+  ],
+  "overlays": {
+    "husband": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_husband_0.png",
+        "bed_husband_1.png",
+        "bed_husband_2.png",
+        "bed_husband_3.png"
+      ],
+      "ms": 520
+    },
+    "husband_rolled": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "ms": 420,
+      "frames": [
+        "bed_husband_rolled_0.png",
+        "bed_husband_rolled_1.png",
+        "bed_husband_rolled_2.png",
+        "bed_husband_rolled_3.png"
+      ]
+    },
+    "husband_hiding": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "ms": 360,
+      "frames": [
+        "bed_husband_hiding_0.png",
+        "bed_husband_hiding_1.png",
+        "bed_husband_hiding_2.png",
+        "bed_husband_hiding_3.png"
+      ]
+    },
+    "husband_peek": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "ms": 300,
+      "frames": [
+        "bed_husband_peek_0.png",
+        "bed_husband_peek_1.png"
+      ]
+    },
+    "husband_bulge": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "ms": 400,
+      "frames": [
+        "bed_husband_bulge_0.png",
+        "bed_husband_bulge_1.png",
+        "bed_husband_bulge_2.png"
+      ]
+    },
+    "husband_torn": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_husband_torn.png"
+      ]
+    },
+    "wife_asleep": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_wife_asleep.png"
+      ]
+    },
+    "wife_awake": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_wife_awake.png"
+      ]
+    },
+    "wife_gone": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_wife_gone.png"
+      ]
+    },
+    "clock": {
+      "attach": "nightstand_clock",
+      "pos": [
+        291,
+        20
+      ],
+      "frames": [
+        "clock_quiet.png",
+        "clock_ring_a.png",
+        "clock_ring_b.png"
+      ]
+    },
+    "clock_left": {
+      "attach": "nightstand_candle",
+      "pos": [
+        151,
+        20
+      ],
+      "frames": [
+        "clock_quiet.png",
+        "clock_ring_a.png",
+        "clock_ring_b.png"
+      ]
+    },
+    "glass": {
+      "attach": "nightstand_clock",
+      "pos": [
+        299,
+        46
+      ],
+      "frames": [
+        "glass.png"
+      ]
+    }
+  },
+  "surfaces": {
+    "rug": [
+      240,
+      198,
+      97,
+      37
+    ]
+  },
+  "decor": {
+    "window": {
+      "pos": [
+        82,
+        4
+      ],
+      "frames": [
+        "window_closed.png",
+        "window_half.png",
+        "window_open.png"
+      ]
+    },
+    "door": {
+      "pos": [
+        402,
+        2
+      ],
+      "frames": [
+        "door_closed.png",
+        "door_open.png"
+      ]
+    }
+  },
+  "light": {
+    "sunbeam": "sunbeam.png",
+    "slit_beam": "slit_beam.png"
+  },
+  "fx": {
+    "z_small": "fx_z_small.png",
+    "z_big": "fx_z_big.png",
+    "key_e": "fx_key_e.png",
+    "glass": "glass.png",
+    "clock": "clock_quiet.png",
+    "thread": "item_thread.png",
+    "cheese": "item_cheese.png",
+    "key": "item_key.png"
+  },
+  "spots": {
+    "note": "points in the room the level script uses",
+    "wife_in_bed": [
+      262,
+      100
+    ],
+    "get_up_landing": [
+      312,
+      118
+    ],
+    "husband_head": [
+      218,
+      60
+    ],
+    "husband": {
+      "use_from": [
+        140,
+        84,
+        200,
+        160
+      ],
+      "icon": [
+        212,
+        30
+      ],
+      "note": "his side of the bed"
+    },
+    "husband_nightstand": {
+      "use_from": [
+        146,
+        84,
+        192,
+        108
+      ],
+      "icon": [
+        161,
+        2
+      ]
+    },
+    "on_husband": [
+      214,
+      112
+    ],
+    "bounce_landing": [
+      214,
+      154
+    ],
+    "spool": {
+      "use_from": [
+        356,
+        178,
+        428,
+        222
+      ],
+      "icon": [
+        386,
+        136
+      ]
+    },
+    "cheese": {
+      "use_from": [
+        62,
+        222,
+        130,
+        262
+      ],
+      "icon": [
+        90,
+        196
+      ]
+    },
+    "dresser": {
+      "use_from": [
+        20,
+        88,
+        84,
+        112
+      ],
+      "icon": [
+        70,
+        8
+      ]
+    },
+    "door": {
+      "use_from": [
+        396,
+        64,
+        452,
+        92
+      ],
+      "icon": [
+        420,
+        22
+      ]
+    },
+    "monster_land": [
+      216,
+      176
+    ],
+    "alarm": {
+      "use_from": [
+        292,
+        84,
+        336,
+        106
+      ],
+      "icon": [
+        312,
+        8
+      ]
+    },
+    "curtains": {
+      "use_from": [
+        86,
+        64,
+        148,
+        96
+      ],
+      "icon": [
+        111,
+        16
+      ],
+      "window_center": [
+        116,
+        24
+      ]
+    },
+    "spawn": [
+      240,
+      270
+    ]
+  }
+}

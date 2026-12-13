@@ -1,0 +1,191 @@
+{
+  "frame_size": [
+    200,
+    182
+  ],
+  "origin": [
+    100,
+    152
+  ],
+  "note": "origin = point between the feet on the ground. Side view faces left: flip for right.",
+  "points": {
+    "eye": {
+      "front": [
+        15,
+        -92
+      ],
+      "side": [
+        -9,
+        -96
+      ]
+    },
+    "head_top": 125
+  },
+  "animations": {
+    "idle": {
+      "loop": true,
+      "durations_ms": [
+        300,
+        260,
+        300,
+        320,
+        110,
+        220
+      ],
+      "frames": 6,
+      "strips": {
+        "front": "monster_idle_front.png",
+        "side": "monster_idle_side.png",
+        "back": "monster_idle_back.png"
+      }
+    },
+    "walk": {
+      "loop": true,
+      "durations_ms": [
+        170,
+        150,
+        170,
+        150
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "monster_walk_front.png",
+        "side": "monster_walk_side.png",
+        "back": "monster_walk_back.png"
+      }
+    },
+    "charge": {
+      "loop": true,
+      "durations_ms": [
+        95,
+        95,
+        95,
+        95
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "monster_charge_front.png",
+        "side": "monster_charge_side.png",
+        "back": "monster_charge_back.png"
+      }
+    },
+    "windup": {
+      "loop": true,
+      "durations_ms": [
+        130,
+        130
+      ],
+      "frames": 2,
+      "strips": {
+        "front": "monster_windup_front.png",
+        "side": "monster_windup_side.png",
+        "back": "monster_windup_back.png"
+      }
+    },
+    "roar": {
+      "loop": false,
+      "durations_ms": [
+        160,
+        140,
+        650,
+        160,
+        200
+      ],
+      "frames": 5,
+      "strips": {
+        "front": "monster_roar_front.png",
+        "side": "monster_roar_side.png",
+        "back": "monster_roar_back.png"
+      }
+    },
+    "smash": {
+      "loop": false,
+      "durations_ms": [
+        260,
+        90,
+        90,
+        380,
+        200
+      ],
+      "frames": 5,
+      "strips": {
+        "front": "monster_smash_front.png",
+        "side": "monster_smash_side.png",
+        "back": "monster_smash_back.png"
+      },
+      "hit_frame": 2
+    },
+    "dazed": {
+      "loop": true,
+      "durations_ms": [
+        140,
+        140,
+        140,
+        140
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "monster_dazed_front.png",
+        "side": "monster_dazed_side.png",
+        "back": "monster_dazed_back.png"
+      }
+    },
+    "grab": {
+      "loop": true,
+      "durations_ms": [
+        110,
+        110
+      ],
+      "frames": 2,
+      "strips": {
+        "front": "monster_grab_front.png",
+        "side": "monster_grab_side.png",
+        "back": "monster_grab_back.png"
+      }
+    },
+    "sneeze": {
+      "loop": false,
+      "durations_ms": [
+        240,
+        300,
+        130,
+        320
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "monster_sneeze_front.png",
+        "side": "monster_sneeze_side.png",
+        "back": "monster_sneeze_back.png"
+      },
+      "hit_frame": 2
+    },
+    "tired": {
+      "loop": true,
+      "durations_ms": [
+        280,
+        280,
+        280,
+        280
+      ],
+      "frames": 4,
+      "strips": {
+        "front": "monster_tired_front.png",
+        "side": "monster_tired_side.png",
+        "back": "monster_tired_back.png"
+      }
+    },
+    "drink": {
+      "loop": true,
+      "durations_ms": [
+        260,
+        260
+      ],
+      "frames": 2,
+      "strips": {
+        "front": "monster_drink_front.png",
+        "side": "monster_drink_side.png",
+        "back": "monster_drink_back.png"
+      }
+    }
+  }
+}
