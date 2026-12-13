@@ -1,30 +1,36 @@
 """
-Mouse game - run:  python game/main.py
+MOUSER  (the big little life of two mice) - run:  python game/main.py   (opens on the title screen)
 (art comes from assets/ - rebuild it with  python art/build_all.py)
 
 Level 1: the bedroom. You wake up next to your snoring husband, the alarm is ringing and it's dark.
-Get up, turn off the alarm, open the curtains... then wake HIM up. Bad idea. Then run.
-Level 2: the kitchen. He followed you. Fight him off (tail whips!) while you make him COFFEE - the only
-thing that turns him back into his normal self.          python game/main.py kitchen  -> start at level 2
+He's squeezing you in his sleep - wriggle free (tap the arrow keys). Turn off the alarm, open the
+curtains... then try to wake HIM up. Twice. Then she loses patience: SECRET TECHNIQUE. Bad idea. Run.
+Level 2: the kitchen. He followed you. Fight him off while you make him KARAK - the only thing that
+turns him back into his normal self.
+Level 3: the morning rush. Wash up, brush his hair, then Lisa rolls him to the cab.
+    python game/main.py bedroom / kitchen / morning  -> skip the menu, straight into that level
 
-Controls
+Chapter 3 - Tap A to wash and add wax. Drag the brush or hold A. Tap A to kiss Lisa back.
+  Take one step with Right, then hold Right to roll and press E at the door.
+
+Chapters 1 and 2 - her moves are the same in both levels (combat.py)
   WASD / arrow keys   move (diagonals work)        Shift (hold)  run (noisy!)
   Ctrl or C (hold)    sneak (silent)                Space         jump (steer in the air)
                                                     Space again   in the air: fart double jump!
-  E / Enter           use (shown by the E icon)     F / X         sneeze a booger
-  R                   retry (from the monster once you've reached him)
-  Shift+R             start the level over          F1  collision boxes     Esc  quit
- level 2 (the kitchen fight):
   J / Z               tail whip (press again: whip, whip, SPIN)
-  K / L               dodge roll (can't be hurt while rolling)
-  F / X               MEGA SNEEZE (costs half the sniffles meter - land whips to fill it)
-  E (hold)            grind the beans / fill the pot;  E  brew, pour, give him the coffee
+  K / L               dodge roll (can't be hurt / grabbed while rolling)
+  F / X               sneeze a booger; half the SNIFFLES meter saved up = MEGA SNEEZE (3 boogers).
+                      The meter fills by itself, faster when your whips land.
+  E / Enter           use (shown by the E icon);  hold E in the kitchen: crush / fill / milk
+  R                   retry (from the monster / the fight once you've reached it)
+  Shift+R             start the level over          F1  collision boxes     Esc  back to the menu
 
-Code: settings.py (constants, keys) - mouse.py (player) - room.py (room, collisions, draw order)
-      lighting.py (darkness) - sfx.py (sounds) - mouse_sounds.py (steps / squeaks) - ui.py (text, HUD)
-      fx.py (clouds, debris, shockwaves, boogers) - husband.py (him asleep, getting grumpier)
-      monster.py (him awake: the monster mouse) - level_bedroom.py (the level script)
-      boss.py (him in the kitchen: the boss fight) - level_kitchen.py (level 2 script)
+Code: settings.py (constants, keys) - mouse.py (player) - combat.py (her moves, shared) - room.py (room,
+      collisions, draw order) - lighting.py (darkness) - sfx.py (sounds) - mouse_sounds.py (steps / squeaks)
+      ui.py (pixel font, text panels, HUD) - fx.py (clouds, debris, shockwaves, boogers, sparkles)
+      husband.py (him asleep, getting grumpier) - monster.py (him awake: the monster mouse)
+      level_bedroom.py (the level script) - boss.py (him in the kitchen: the boss fight)
+      level_kitchen.py (level 2 script) - level_morning.py (level 3) - title.py (start screen / menu)
 """
 import sys
 
@@ -36,11 +42,15 @@ from room import Room
 from sfx import Sfx
 from level_bedroom import BedroomIntro
 from level_kitchen import KitchenLevel
+from level_morning import MorningLevel
 from mouse_sounds import MouseSounds
 from fx import load_fx
+from title import TitleScreen, GAME_TITLE
 
 
-LEVELS = {"bedroom": (BedroomIntro, "Mouse - the bedroom"), "kitchen": (KitchenLevel, "Mouse - coffee time")}
+LEVELS = {"bedroom": (BedroomIntro, GAME_TITLE.title() + " - the bedroom"),
+          "kitchen": (KitchenLevel, GAME_TITLE.title() + " - karak time"),
+          "morning": (MorningLevel, GAME_TITLE.title() + " - getting ready")}
 
 
 def new_level(name, anims, origin, sfx, fx, checkpoint=None):
@@ -61,22 +71,60 @@ def main():
     pygame.init()
     screen = pygame.display.set_mode((VIEW_W, VIEW_H), pygame.SCALED | pygame.RESIZABLE)
     view = pygame.Surface((VIEW_W, VIEW_H))             # the room is drawn here, then shaken onto the screen
-    pygame.display.set_caption("Mouse - the bedroom")
     clock = pygame.time.Clock()
 
     anims, origin = load_anims()
     sfx = Sfx()
     fx = load_fx()
-    first = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in LEVELS else "bedroom"
-    room, mouse, level = new_level(first, anims, origin, sfx, fx)
+    title = room = mouse = level = None
+
+    def to_title():
+        pygame.mixer.stop() if pygame.mixer.get_init() else None
+        pygame.display.set_caption(GAME_TITLE.title())
+        return TitleScreen(anims, sfx)
+
+    if len(sys.argv) > 1 and sys.argv[1] in LEVELS:              # straight into a level (for testing)
+        room, mouse, level = new_level(sys.argv[1], anims, origin, sfx, fx)
+    else:
+        title = to_title()
     debug = False
 
     running = True
     while running:
         dt = min(clock.tick(FPS) / 1000, 0.05)
-        for e in pygame.event.get():
-            if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
+
+        # ---- the start screen
+        if title:
+            for e in pygame.event.get():
+                if e.type == pygame.QUIT:
+                    running = False
+                elif e.type == pygame.KEYDOWN:
+                    title.key(e.key)
+                elif e.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+                    title.mouse(e)
+            title.update(dt)
+            if title.choice == "quit":
                 running = False
+            elif title.choice in LEVELS:
+                room, mouse, level = new_level(title.choice, anims, origin, sfx, fx)
+                title = None
+                continue
+            title.draw(view)
+            screen.fill((0, 0, 0))
+            screen.blit(view, (0, 0))
+            pygame.display.flip()
+            continue
+
+        # ---- playing a level
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                running = False
+            elif e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                title = to_title()
+                break
+            elif e.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION, pygame.MOUSEBUTTONUP,
+                            pygame.WINDOWFOCUSLOST) and hasattr(level, "pointer"):
+                level.pointer(e)
             elif e.type == pygame.KEYDOWN:
                 if e.key in KEYS_DEBUG:
                     debug = not debug
@@ -88,6 +136,8 @@ def main():
                     mouse.jump()
                 else:
                     level.key(e.key)
+        if title or not running:
+            continue
 
         if getattr(level, "next_level", None):
             room, mouse, level = new_level(level.next_level, anims, origin, sfx, fx)

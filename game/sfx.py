@@ -588,7 +588,7 @@ def roll(rate):
 
 
 def grind(rate):
-    """the coffee grinder: crunchy, rattly beans being cracked (loop it)"""
+    """a grinder: crunchy, rattly beans being cracked (loop it) - not used any more, kept for later"""
     rnd = random.Random(90)
     n = int(rate * .5)
     out = [0.0] * n
@@ -601,6 +601,23 @@ def grind(rate):
             out[i0 + j] += math.sin(TAU * f * j / rate) * math.exp(-j / rate * 300) * amp * .3
     hum = [math.sin(TAU * 110 * i / rate) * .08 * (1 + math.sin(TAU * 4 * i / rate)) for i in range(n)]
     out = [a + b for a, b in zip(out, hum)]
+    peak = max(abs(v) for v in out)
+    return [v / peak * .8 for v in out]
+
+
+def pound(rate):
+    """brass mortar + pestle crushing cardamom (loop it, 0.36 s = one turn of the mortar overlay):
+    a dull thud with a brassy ring and a crunch, right when the pestle comes down (0.18 s in)"""
+    rnd = random.Random(95)
+    n = int(rate * .36)
+    out = [0.0] * n
+    i0 = int(rate * .18)
+    for j in range(n - i0):
+        t = j / rate
+        thud = math.sin(TAU * (170 - 300 * t) * t) * math.exp(-t * 38) * .9
+        ring = sum(a * math.sin(TAU * f * t) for f, a in ((1870, .5), (2830, .3), (4150, .2))) * math.exp(-t * 22) * .35
+        crunch = rnd.uniform(-1, 1) * math.exp(-t * 60) * .5
+        out[i0 + j] += thud + ring + crunch
     peak = max(abs(v) for v in out)
     return [v / peak * .8 for v in out]
 
@@ -621,7 +638,7 @@ def pour(rate):
 
 
 def gurgle(rate):
-    """moka pot bubbling on the stove: blub... blub-blub"""
+    """the karak pan boiling on the stove: blub... blub-blub"""
     out = []
     for v in range(3):
         rnd = random.Random(100 + v)
@@ -639,13 +656,13 @@ def gurgle(rate):
 
 
 def ding(rate):
-    """coffee's ready: a bright little bell"""
+    """karak's ready: a bright little bell"""
     return [(math.sin(TAU * 1568 * i / rate) + .5 * math.sin(TAU * 2349 * i / rate) + .2 * math.sin(TAU * 3136 * i / rate))
             * math.exp(-i / rate * 3.2) * .45 for i in range(int(rate * .9))]
 
 
 def slurp(rate):
-    """him slurping coffee: noisy air pulled through liquid, pitch rising"""
+    """him slurping his karak: noisy air pulled through liquid, pitch rising"""
     out = []
     for v in range(3):
         rnd = random.Random(110 + v)
@@ -668,7 +685,7 @@ def gulp(rate):
 
 
 def shrink(rate):
-    """the magic of coffee: a long falling sweep with sparkly chimes on top"""
+    """the magic of karak: a long falling sweep with sparkly chimes on top"""
     rnd = random.Random(120)
     n = int(rate * 2.4)
     out, ph = [], 0.0
@@ -731,6 +748,101 @@ def bash(rate):
     return [v / peak * .9 for v in out]
 
 
+
+def pop(rate):
+    """his snot bubble bursting: a tiny wet 'plip' - a fast upward chirp + a click of noise"""
+    rnd = random.Random(150)
+    out = []
+    for i in range(int(rate * .09)):
+        t = i / rate
+        out.append(math.sin(TAU * (700 + 9000 * t) * t) * math.exp(-t * 55) * .8
+                   + rnd.uniform(-1, 1) * math.exp(-t * 400) * .5)
+    return out
+
+# ============================================================================ the morning rush
+def skid(rate):
+    """Little rubber soles: a rising skid and a chirp on the rebound."""
+    return [squeak(rate, .19, [(0, 420*k), (.42, 1380*k), (.7, 750*k), (1, 960*k)], vib=23)
+            for k in (.84, 1, 1.13)]
+
+
+def squish(rate):
+    """A sticky squelch and the little snap when the wax comes off."""
+    rnd = random.Random(19)
+    wet = _lowpass(_render(rate, .31, lambda t: rnd.uniform(-1, 1)), .16)
+    for i in range(len(wet)):
+        t = i / rate
+        wet[i] *= .48 * math.sin(math.pi * t / .31)
+        for start, hz in ((0, 330), (.05, 220), (.12, 380), (.205, 620)):
+            u = t - start
+            if u > 0:
+                wet[i] += .72 * math.sin(TAU * (hz + 1500*u) * u) * math.exp(-u * 36)
+    return wet
+
+
+def mirror_scream(rate):
+    """Abrupt horror sting, with a squealing 'AAH!' that cracks halfway up."""
+    def envelope(k):
+        return min(1., k * 80, (1 - k) * 15) * (.92 + .08 * math.sin(31 * k))
+
+    shout = _voice(rate, .52, [(0, 320), (.055, 595), (.20, 702), (.29, 683),
+                               (.38, 749), (.43, 558), (.46, 804), (.66, 775),
+                               (.88, 686), (1, 442)],
+                   [(845, 160, 1.), (1420, 215, .72), (2910, 340, .52), (3690, 430, .18)],
+                   envelope, breath=.38, rasp=2.2, jitter=.16, seed=14)
+    # Dissonant bowed strings against a falling drum hit. Short room reflections
+    # keep the end of the cry audible in the sudden silence after the cut.
+    out = [0.] * int(rate * .82)
+    for i, v in enumerate(shout):
+        t = i / rate
+        strings = sum(math.sin(TAU * (f*t + 68*t*t) + .4*math.sin(40*t)) for f in (997, 1054, 1481))
+        hit = math.sin(TAU * (72*t + 2.8*(1-math.exp(-59*t)))) * math.exp(-t*10)
+        s = v + .135 * strings * math.exp(-6*t) * min(1., t*250) + .74 * hit
+        out[i] += s
+        out[i+int(.083*rate)] += s*.18
+        out[i+int(.151*rate)] += s*.10
+        out[i+int(.247*rate)] += s*.044
+    return _norm(out)
+
+
+def smooch(rate):
+    """A rising 'mmm' opening into a lip smack. Twelve of these in a second."""
+    out = []
+    for i, base in enumerate((390, 475, 540, 620)):
+        voice = squeak(rate, .065, [(0, base), (.8, base*2.2), (1, base*1.6)], vib=14, seed=i)
+        lip = _render(rate, .056, lambda t: math.sin(TAU*(base*3-8000*t)*t) * math.exp(-t*76))
+        out.append(voice + lip)
+    return out
+
+
+def yawn(rate):
+    return _voice(rate, 1.7, [(0, 100), (.32, 219), (.58, 156), (.9, 82), (1, 71)],
+                  [(590, 130, .9), (1150, 220, .46), (2700, 290, .12)],
+                  lambda k: math.sin(math.pi*k)**.65, rasp=1.1, breath=.4, seed=17)
+
+
+def brush(rate):
+    """Soft drag with individual bristles pinging back up."""
+    rnd = random.Random(16)
+    signal = _lowpass(_render(rate, .25, lambda t: rnd.uniform(-1, 1)), .23)
+    for i, sample in enumerate(signal):
+        t = i / rate
+        u = t % .033
+        ping = math.sin(TAU * (700 + 900*t) * u) * math.exp(-u*120)
+        signal[i] = (sample + .42*ping) * math.sin(math.pi*t/.25)
+    return signal
+
+
+def cab_horn(rate):
+    def honk(t):
+        u = t if t < .16 else t - .24
+        if u < 0:
+            return 0.
+        env = min(1, u * 160, (.16 - u) * 45)
+        return env * sum(math.sin(TAU * f * u) for f in (396, 499, 792)) / 3
+    return _render(rate, .4, honk)
+
+
 # ============================================================================ player
 SOUNDS = {
     # name           make           volume
@@ -774,6 +886,7 @@ SOUNDS = {
     "thwack":       (thwack,        .6),
     "roll":         (roll,          .5),
     "grind":        (grind,         .4),
+    "pound":        (pound,         .45),
     "pour":         (pour,          .35),
     "gurgle":       (gurgle,        .4),
     "ding":         (ding,          .45),
@@ -784,6 +897,14 @@ SOUNDS = {
     "heal":         (heal,          .4),
     "big_achoo":    (big_achoo,     .6),
     "bash":         (bash,          .8),
+    "pop":          (pop,           .5),
+    "skid":         (skid,          .32),
+    "squish":       (squish,        .55),
+    "cab":          (cab_horn,      .37),
+    "mirror_scream": (mirror_scream, .61),
+    "smooch":       (smooch,        .56),
+    "yawn":         (yawn,          .58),
+    "brush":        (brush,         .42),
 }
 
 

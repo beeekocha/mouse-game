@@ -247,6 +247,7 @@ HUSBAND_SHAPES = {
     "hiding": [(14, 43), (30, 41), (42, 47), (48, 60), (51, 78), (48, 92), (43, 101),
                (13, 101), (8, 92), (5, 78), (6, 58)],
 }
+HUSBAND_SHAPES["cuddle"] = [(x + 12, y) for x, y in HUSBAND_SHAPES["sleep"]]   # snuggled right up against her
 RED_EYE, RED_EYE_HOT = (230, 28, 40), (255, 210, 120)
 
 
@@ -262,26 +263,29 @@ def draw_husband(frame, stage="sleep"):
     stage: sleep  - ear tips peek out, tail hangs over the footboard
            rolled - rolled over (grumpy), one ear squashed
            hiding - quilt pulled right over his head
-           peek   - hiding, but one glowing red eye looks out of the gap (frame 0/1 = glow pulse)"""
+           peek   - hiding, but one glowing red eye looks out of the gap (frame 0/1 = glow pulse)
+           cuddle - snuggled up against her, squeezing her in his sleep (his tail is drawn round her
+                    in draw_wife_squeezed)"""
     c = PC(104, 134)
     breath = [0, 1, 2, 1][frame % 4]
     wag = [0, 1, 2, 1][frame % 4]
     shape_key = "hiding" if stage == "peek" else stage
-    if stage == "sleep":
-        for ex in (20, 35):
-            c.blob(c.ellipse(ex, 53, 4.5, 4.5), "G", "g", depth=1)
-            c.paint(c.ellipse(ex, 53.5, 2, 2), "P")
+    if stage in ("sleep", "cuddle"):
+        for ex, ey in (((38, 54), (50, 51)) if stage == "cuddle" else ((20, 53), (35, 53))):
+            c.blob(c.ellipse(ex, ey, 4.5, 4.5), "G", "g", depth=1)
+            c.paint(c.ellipse(ex, ey + .5, 2, 2), "P")
     elif stage == "rolled":
         c.blob(c.ellipse(15, 52, 4.5, 4.5), "G", "g", depth=1)            # one ear up, one squashed flat
         c.paint(c.ellipse(15, 52.5, 2, 2), "P")
         c.blob(c.ellipse(27, 55, 5, 2.6), "G", "g", depth=1)
-    _tail_over_footboard(c, wag, 14 if stage == "rolled" else 20)
+    if stage != "cuddle":
+        _tail_over_footboard(c, wag, 14 if stage == "rolled" else 20)
     k = 1 + breath * .03                                                  # breathing: body swells a little
     shape = [(28 + (x - 28) * k, y - (breath * .5 if y < 70 else 0)) for x, y in HUSBAND_SHAPES[shape_key]]
     body_under_quilt(c, shape, cx=28, ink_above=67 if shape_key != "hiding" else 62)
     if shape_key == "hiding":
         lump(c, 26, 42, 26, 20)                                            # his head, under the quilt
-    feet = (14, 25) if stage == "rolled" else (18, 38)
+    feet = (14, 25) if stage == "rolled" else (30, 50) if stage == "cuddle" else (18, 38)
     for fx in feet:
         lump(c, fx, 91, 10, 12, head=False)
     if stage == "peek":
@@ -373,6 +377,44 @@ def draw_wife(eyes, bed):
             if head.grid[y][x] != ".":
                 c.paint({(x + 42, y + 22)}, head.grid[y][x])
     tuck_in(c, bed)
+    return c
+
+
+SQUEEZED_FRAMES = 5
+
+
+def draw_wife_squeezed(frame, bed):
+    """you, squeezed in his sleep: he's snuggled up against you with his tail wrapped round your middle.
+    frame 0 = awake, squished (> < eyes, sweat drop), 1 / 2 = wriggling left / right,
+          3 = he squeezes TIGHTER (squashed flat, blushing, teeth out), 4 = still asleep (eyes closed)"""
+    c = PC(104, 134)
+    shift = {1: -2, 2: 2}.get(frame, 0)
+    tight = frame == 3
+    pinch = 4 if tight else 2
+    body = [(57, 60), (91, 60), (93, 70), (91 - pinch, 77), (90, 84), (86, 92), (62, 92), (58, 84),
+            (59 + pinch, 77), (55, 70)]
+    body_under_quilt(c, [(x + shift * (1 - (y - 60) / 40), y) for x, y in body])
+    for fx in (66, 82):
+        lump(c, fx + shift // 2, 84, 9, 12, head=False)
+    eyes = "closed" if frame == 4 else "squeeze"
+    head = PC(64, 64)
+    draw_front(head, pose(eyes=eyes, sweat=frame in (0, 1, 2, 3), blush=tight,
+                          sx=.9 if tight else 1, sy=1.04 if tight else 1, teeth=1 if tight else 0,
+                          lean={1: -3, 2: 3}.get(frame, 0)))
+    for y in range(5, 37):
+        for x in range(8, 57):
+            if head.grid[y][x] != ".":
+                c.paint({(x + 42 + shift, y + 22)}, head.grid[y][x])
+    tuck_in(c, bed)
+    # HIS tail, out from under his side of the quilt, wrapped right round your middle
+    dy = 1 if tight else 0
+    wrap, pts = c.tube((55, 88), (66, 74 + dy), (84, 72 + dy), (95, 78 + dy), r_start=1.7, r_end=1.5)
+    tip, pts2 = c.tube((95, 78 + dy), (99, 83), (96, 89), (89, 87 + dy), r_start=1.5, r_end=1.0)
+    c.blob(wrap | tip, "G", "g", depth=1)
+    for x, y in (pts + pts2)[30::34]:
+        c.paint({(int(x), int(y) + 1)}, "g")                              # tail rings
+    if tight:                                                             # squeeze lines
+        c.paint({(52, 74), (51, 73), (100, 74), (101, 73), (52, 80), (51, 81), (100, 80), (101, 81)}, "K")
     return c
 
 
@@ -969,6 +1011,12 @@ def main():
         for i in range(4):
             f = f"bed_husband_{stage}_{i}.png"
             imgs[f] = save(draw_husband(i, stage).image(), f)
+    for i in range(4):
+        f = f"bed_husband_cuddle_{i}.png"
+        imgs[f] = save(draw_husband(i, "cuddle").image(), f)
+    for i in range(SQUEEZED_FRAMES):
+        f = f"bed_wife_squeezed_{i}.png"
+        imgs[f] = save(draw_wife_squeezed(i, bed_canvas).image(), f)
     for i in range(2):
         imgs[f"bed_husband_peek_{i}.png"] = save(draw_husband(i, "peek").image(), f"bed_husband_peek_{i}.png")
     for i in range(3):
@@ -1003,6 +1051,8 @@ def main():
         "props": props,
         "overlays": {
             "husband": {"attach": "bed", "pos": bed_pos, "frames": HUSBAND_FRAMES, "ms": 520},
+            "husband_cuddle": {"attach": "bed", "pos": bed_pos, "ms": 520,
+                               "frames": [f"bed_husband_cuddle_{i}.png" for i in range(4)]},
             "husband_rolled": {"attach": "bed", "pos": bed_pos, "ms": 420,
                                "frames": [f"bed_husband_rolled_{i}.png" for i in range(4)]},
             "husband_hiding": {"attach": "bed", "pos": bed_pos, "ms": 360,
@@ -1015,6 +1065,8 @@ def main():
             "wife_asleep": {"attach": "bed", "pos": bed_pos, "frames": ["bed_wife_asleep.png"]},
             "wife_awake": {"attach": "bed", "pos": bed_pos, "frames": ["bed_wife_awake.png"]},
             "wife_gone": {"attach": "bed", "pos": bed_pos, "frames": ["bed_wife_gone.png"]},
+            "wife_squeezed": {"attach": "bed", "pos": bed_pos,
+                              "frames": [f"bed_wife_squeezed_{i}.png" for i in range(SQUEEZED_FRAMES)]},
             "clock": {"attach": "nightstand_clock", "pos": list(CLOCK_POS), "frames": CLOCK_FRAMES},
             "clock_left": {"attach": "nightstand_candle", "pos": list(CLOCK_LEFT_POS), "frames": CLOCK_FRAMES},
             "glass": {"attach": "nightstand_clock", "pos": list(GLASS_POS), "frames": ["glass.png"]},
@@ -1052,7 +1104,7 @@ def main():
     draw_front(mc)
     mouse = mc.image()
 
-    def compose(window, wife, clock, beam, mouse_at=None):
+    def compose(window, wife, clock, beam, mouse_at=None, him=HUSBAND_FRAMES[0]):
         prev = bg.copy()
         prev.alpha_composite(imgs[window], WINDOW_POS)
         if beam:
@@ -1067,13 +1119,14 @@ def main():
             img, x, y = sprites[n]
             prev.alpha_composite(img, (x, y))
             if n == "bed":
-                prev.alpha_composite(imgs[HUSBAND_FRAMES[0]], tuple(bed_pos))
+                prev.alpha_composite(imgs[him], tuple(bed_pos))
                 prev.alpha_composite(imgs[wife], tuple(bed_pos))
             if n == "nightstand_clock":
                 prev.alpha_composite(imgs[clock], CLOCK_POS)
         return prev
 
-    for tag, args in [("start", ("window_closed.png", "bed_wife_awake.png", "clock_ring_a.png", False)),
+    for tag, args in [("start", ("window_closed.png", "bed_wife_squeezed_0.png", "clock_ring_a.png", False, None,
+                                 "bed_husband_cuddle_0.png")),
                       ("morning", ("window_open.png", "bed_wife_gone.png", "clock_quiet.png", True, (312, 130)))]:
         prev = compose(*args)
         prev.save(PREV / f"bedroom_{tag}.png")

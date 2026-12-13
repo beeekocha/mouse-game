@@ -10,7 +10,6 @@
     464,
     304
   ],
-  "hint": "WASD move  J tail whip (x3)  K roll  F mega sneeze  Space jump  E use / hold  R retry",
   "note": "solid = floor footprint [x0, y0, x1, y1]; props and actors are drawn in order of their front edge (base); overlays are drawn right after the prop they are attached to; decor is wall stuff",
   "props": [
     {
@@ -202,10 +201,10 @@
         24
       ],
       "frames": [
-        "grinder_0.png",
-        "grinder_1.png",
-        "grinder_2.png",
-        "grinder_3.png"
+        "mortar_0.png",
+        "mortar_1.png",
+        "mortar_2.png",
+        "mortar_3.png"
       ],
       "ms": 90
     },
@@ -228,11 +227,14 @@
         10
       ],
       "frames": [
-        "pot_cold.png",
-        "pot_brew_0.png",
-        "pot_brew_1.png",
+        "pot_empty.png",
+        "pot_tea_0.png",
+        "pot_tea_1.png",
         "pot_ready_0.png",
-        "pot_ready_1.png"
+        "pot_ready_1.png",
+        "pot_milk_0.png",
+        "pot_milk_1.png",
+        "pot_water.png"
       ],
       "ms": 260
     },
@@ -276,6 +278,7 @@
   "fx": {
     "key_e": "fx_key_e.png",
     "mug": "item_mug.png",
+    "milk": "item_milk.png",
     "crumb": "item_crumb.png",
     "mug_floor_0": "mug_floor_0.png",
     "mug_floor_1": "mug_floor_1.png",
@@ -300,6 +303,18 @@
       330,
       210
     ],
+    "fridge": {
+      "use_from": [
+        72,
+        94,
+        126,
+        118
+      ],
+      "icon": [
+        94,
+        6
+      ]
+    },
     "grinder": {
       "use_from": [
         128,

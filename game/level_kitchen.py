@@ -1,20 +1,22 @@
 """
-Level 2 - the kitchen: COFFEE TIME. A boss fight in the spirit of Cult of the Lamb.
+Level 2 - the kitchen: KARAK TIME. A boss fight in the spirit of Cult of the Lamb.
 
   1. She bursts into the kitchen and slams the door. BASH... BASH... CRASH - the monster comes through it.
-  2. FIGHT + MAKE COFFEE at the same time:
+  2. FIGHT + MAKE KARAK (strong tea boiled with milk, cardamom and sugar) at the same time:
        J  tail whip - press again for the combo: whip, whip, SPIN (hits all round)
        K  dodge roll - you can't be hurt while rolling (roll THROUGH his boogers and shockwaves)
-       F  MEGA SNEEZE - three boogers; costs half the SNIFFLES meter, which fills up when your whips land.
-          A booger in his eye dazes him.
+       F  sneeze a booger; with half the SNIFFLES meter saved up it's a MEGA SNEEZE (three of them).
+          The meter fills by itself, and faster when your whips land. A booger in his eye dazes him.
+     (her moves are the same as in level 1: see combat.py)
        Space  jump (over shockwaves), E  use / HOLD E to work at the counter
      His attacks are always shown first with RED marks on the floor (see boss.py).
      Hearts are in halves (most hits take half a heart, being tickled a whole one).
      Smash the crate / the bin with your tail (or let him smash them): cheese crumbs heal half a heart.
-     The coffee:  grind the beans (hold E at the grinder)  ->  fill the pot (hold E at the sink)
-                  ->  brew it on the stove (E, then wait - it gurgles)  ->  pour a cup (E at the stove)
+     The karak:  crush the cardamom (hold E at the mortar)  ->  fill the pan (hold E at the sink)
+                 ->  boil the tea (E at the stove, then wait)  ->  milk from the fridge (hold E there)
+                 ->  add the milk + boil it up (E at the stove, wait)  ->  pour a glass (E at the stove)
   3. Whip his GRUMPINESS bar down to zero: he's WORN OUT and sits panting for a while.
-     Bring him the cup (E next to him)... he slurps it... and shrinks back into his normal self.
+     Bring him the glass (E next to him)... he slurps it... and shrinks back into his normal self.
      (Too slow? He gets back up, a bit grumpy again.)
 """
 import math
@@ -23,31 +25,33 @@ import random
 import pygame
 
 from boss import Boss, MAX_HP, TIRED_SECS
-from fx import Bit, Booger, Glob, Pickup, Shockwave, Slash, Spark, dot
-from level_bedroom import BedroomIntro, strip
+from combat import Combat
+from fx import Bit, Glob, Pickup, Shockwave, Spark, dot
+from level_bedroom import BedroomIntro
 from lighting import Darkness
-from settings import (VIEW_W, VIEW_H, KEYS_USE, KEYS_SNEEZE, KEYS_ATTACK, KEYS_ROLL, MOUSE_DIR,
-                      KEYS_LEFT, KEYS_RIGHT, KEYS_UP, KEYS_DOWN, held)
+from settings import VIEW_W, VIEW_H, KEYS_USE, KEYS_ROLL, held
 import ui
 
 HEARTS = 3                                    # 6 half hearts
-GRIND_SECS, FILL_SECS, BREW_SECS = 2.0, 1.5, 14.0
-SNEEZE_COST = .5                              # of the sniffles meter
-SNIFFLE_PER_HIT = {1: .11, 2: .12, 3: .09}    # whip, whip, each spin hit
+GRIND_SECS, FILL_SECS, MILK_SECS = 2.0, 1.5, 1.0     # hold E this long at the mortar / sink / fridge
+BOIL_SECS = {"tea": 7.0, "milk": 7.0}                  # the tea boils, then again with the milk in
 DAMAGE = {1: 3, 2: 3, 3: 3}                   # grumpiness knocked off per hit (the spin hits twice)
-BOOGER_DAMAGE = 3
-DIRS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
-STEPS = ["grind", "fill", "brew", "pour", "tire", "serve"]
-STEP_LABEL = {"grind": "Grind the beans (hold E)", "fill": "Fill the pot (hold E)", "brew": "Brew it on the stove",
-              "pour": "Pour a cup", "tire": "Wear him out (whip!)", "serve": "Give him the coffee"}
+BOOGER_DAMAGE = {False: 4, True: 8}           # a plain booger / each of the 3 mega-sneeze ones (a whip does 3)
+STEPS = ["grind", "fill", "brew", "milk", "boil", "pour", "tire", "serve"]
+STEP_LABEL = {"grind": "Crush cardamom (hold E)", "fill": "Fill the pan (hold E)", "brew": "Boil the tea",
+              "milk": "Milk from the fridge (hold E)", "boil": "Add milk, boil it up", "pour": "Pour a glass",
+              "tire": "Wear him out (whip!)", "serve": "Give him the karak"}
 NEXT_HINT = {
-    "grind": "The coffee grinder is on the counter by the fridge - HOLD E there.",
-    "fill": "Fill the coffee pot at the sink - HOLD E.",
-    "brew": "Now put the pot on the stove (E).",
-    "pour": "Pour a cup at the stove (E).",
+    "grind": "The brass mortar is on the counter by the fridge - HOLD E to crush the cardamom.",
+    "fill": "Fill the pan with water at the sink - HOLD E.",
+    "brew": "Put the tea on to boil: E at the stove.",
+    "milk": "Karak needs MILK - it's in the fridge (HOLD E there).",
+    "boil": "Bring the milk to the stove (E) and boil it up.",
+    "pour": "Pour a glass at the stove (E).",
     "tire": "Whip him with your tail (J, J, J) until he's worn out!",
-    "serve": "He's worn out - bring him the coffee (E next to him)!",
+    "serve": "He's worn out - bring him the karak (E next to him)!",
 }
+WORK = {"grinder": ("grind", GRIND_SECS), "sink": ("fill", FILL_SECS), "fridge": ("milk", MILK_SECS)}
 
 
 def scale2(imgs):
@@ -55,7 +59,7 @@ def scale2(imgs):
 
 
 class _Mug:
-    """the cup of coffee standing on the floor in front of him (drawn in depth order)"""
+    """the glass of karak standing on the floor in front of him (drawn in depth order)"""
     on_top = False
 
     def __init__(self, frames, x, y):
@@ -87,17 +91,16 @@ class KitchenLevel:
         self.later = []
         self.shake, self.hitstop = 0.0, 0.0
         self.hearts = 2 * HEARTS
-        self.sniffles = 0.0
-        self.mega = False                               # this sneeze is a mega sneeze (3 boogers)
-        self.boogers, self.globs, self.bits, self.waves, self.fx, self.pickups = [], [], [], [], [], []
+        self.combat = Combat(self, mouse, sfx)          # her moves: whip, roll, sneeze (same as level 1)
+        self.globs, self.bits, self.waves, self.fx, self.pickups = [], [], [], [], []
         self.mug = None
         self.monster_say, self.monster_say_t = None, 0.0
         self.her_say, self.her_say_t = None, 0.0
-        self.progress = {"grind": 0.0, "fill": 0.0}
-        self.done = set()                               # finished coffee steps
-        self.brewing, self.brew_t, self.gurgle_t = False, 0.0, 0.0
-        self.carry = False                              # carrying the cup
-        self.working = None                             # grinder / sink while E is held
+        self.progress = {"grind": 0.0, "fill": 0.0, "milk": 0.0}
+        self.done = set()                               # finished karak steps
+        self.brewing, self.brew_t, self.gurgle_t = None, 0.0, 0.0   # what's boiling: "tea" / "milk" / None
+        self.carry = None                               # carrying: "milk" / "glass" / None
+        self.working = None                             # mortar / sink / fridge while E is held
         self.steam_t = 0.0
         self.hint_t = 24.0
         self.tickle_t = self.giggle_t = 0.0
@@ -105,11 +108,12 @@ class KitchenLevel:
         self.checkpoint = None
         self.keys = None
         self.next_level = None
-        self.booger_fly = strip(MOUSE_DIR / "booger_fly.png", 2)
-        self.booger_splat = strip(MOUSE_DIR / "booger_splat.png", 3)
-        self.glob_fly, self.glob_splat = scale2(self.booger_fly), scale2(self.booger_splat)
+        self.booger_splat = self.combat.booger_splat
+        self.glob_fly, self.glob_splat = scale2(self.combat.booger_fly), scale2(self.booger_splat)
 
         room.floor_light = [[room.light["sunbeam"], 255]]
+        room.overlays["grinder"].show(frame=0)          # the mortar on the counter
+        room.overlays["pot"].show(frame=0)              # the empty pan on the stove
         room.decor["door"].show(frame=0)                # open: she's coming through it
         mouse.hidden = True
         mouse.x, mouse.y = self.spots["door_in"]
@@ -126,41 +130,22 @@ class KitchenLevel:
         return self.checkpoint if self.state != "won" else None
 
     def key(self, key):
-        m = self.mouse
+        if self.state == "won" and self.end_t > .3 and key in KEYS_USE:
+            self.next_level = "morning"
+            return
         if self.state != "fight":
             return
-        if key in KEYS_ROLL:
-            if self.working:
-                self.stop_work()
-            keys = pygame.key.get_pressed()
-            dx = held(keys, KEYS_RIGHT) - held(keys, KEYS_LEFT)
-            dy = held(keys, KEYS_DOWN) - held(keys, KEYS_UP)
-            m.roll(dx, dy)
-        elif self.working:
+        if key in KEYS_ROLL and self.working:
+            self.stop_work()
+        if self.working:
             return
-        elif key in KEYS_ATTACK:
-            m.whip(self._aim())
-        elif key in KEYS_SNEEZE:
-            if self.sniffles + 1e-6 < SNEEZE_COST:
-                self.toast.show("Not enough SNIFFLES!  Land some tail whips to fill the meter.", 2.5)
-                self.sfx.play("click")
-            elif m.sneeze():
-                self.sniffles -= SNEEZE_COST
-                self.mega = True
-        elif key in KEYS_USE:
+        if not self.combat.key(key, self.target()) and key in KEYS_USE:
             self.use()
 
-    def _aim(self):
-        """aim assist: if he's close, turn to face him before whipping"""
-        b, m = self.boss, self.mouse
-        if not b or b.mode != "monster":
-            return None
-        dx, dy = b.x - m.x, (b.y - m.y) * 1.6
-        if math.hypot(dx, dy) > 110:
-            return None
-        if abs(dx) > abs(dy):
-            return "right" if dx > 0 else "left"
-        return "down" if dy > 0 else "up"
+    def target(self):
+        """who her whips / boogers aim at"""
+        b = self.boss
+        return b if b and b.mode == "monster" else None
 
     def _in(self, name):
         return self.room.in_zone(self.mouse, self.spots[name]["use_from"])
@@ -173,16 +158,20 @@ class KitchenLevel:
         m = self.mouse
         if self.state != "fight" or m.hidden or m.hop or m.pinned or m.action or self.working:
             return None
-        if self.carry and self.boss.state == "tired" and self.near_boss():
+        if self.carry == "glass" and self.boss.state == "tired" and self.near_boss():
             return "him"
         if "grind" not in self.done and self._in("grinder"):
             return "grinder"
         if "fill" not in self.done and self._in("sink"):
             return "sink"
-        if self._in("stove"):
-            if "brew" not in self.done and not self.brewing:
+        if "milk" not in self.done and self.carry is None and self._in("fridge"):
+            return "fridge"
+        if self._in("stove") and not self.brewing:
+            if "brew" not in self.done:
                 return "stove"
-            if "brew" in self.done and not self.carry:
+            if "boil" not in self.done and self.carry == "milk":
+                return "stove"
+            if "boil" in self.done and self.carry is None:
                 return "stove"
         return None
 
@@ -194,14 +183,16 @@ class KitchenLevel:
 
     def use(self):
         spot = self.usable()
-        if spot in ("grinder", "sink"):
+        if spot in WORK:
             self.working = spot
             if spot == "grinder":
                 self.room.overlays["grinder"].show(play=True)
-                self.sfx.play("grind", loops=-1)
-            else:
+                self.sfx.play("pound", loops=-1)
+            elif spot == "sink":
                 self.room.overlays["tap"].show(play=True)
                 self.sfx.play("pour", loops=-1)
+            else:
+                self.sfx.play("creak", volume=.6)           # the fridge door
             self.mouse.facing = "up"
         elif spot == "stove":
             if "brew" not in self.done:
@@ -210,17 +201,19 @@ class KitchenLevel:
                     self.toast.show("First: " + " and ".join(need) + "!", 3)
                     self.sfx.play("click")
                     return
-                self.start_brew()
+                self.start_brew("tea")
+            elif "boil" not in self.done:
+                self.start_brew("milk")
             else:
                 self.pour()
         elif spot == "him":
             self.serve()
 
-    # ------------------------------------------------------------ the coffee
+    # ------------------------------------------------------------ the karak
     def stop_work(self):
         if self.working == "grinder":
             self.room.overlays["grinder"].show(frame=0)
-            self.sfx.stop("grind")
+            self.sfx.stop("pound")
         elif self.working == "sink":
             self.room.overlays["tap"].hide()
             self.sfx.stop("pour")
@@ -231,45 +224,71 @@ class KitchenLevel:
         if m.action == "hit" or m.pinned or self.state != "fight" or not (keys and held(keys, KEYS_USE)):
             self.stop_work()
             return
-        step = "grind" if self.working == "grinder" else "fill"
-        self.progress[step] += dt / (GRIND_SECS if step == "grind" else FILL_SECS)
+        step, secs = WORK[self.working]
+        self.progress[step] += dt / secs
         m.facing = "up"
         if self.progress[step] >= 1:
             self.stop_work()
             self.done.add(step)
             self.sfx.play("pickup")
             if step == "grind":
-                self.toast.show("Freshly ground!  Mmm, smells like morning.", 3)
+                self.toast.show("Crushed!  Mmm, cardamom... smells like home.", 3)
+            elif step == "fill":
+                self.room.overlays["pot"].show(frame=7)
+                self.toast.show("Pan's full of water.", 3)
             else:
-                self.toast.show("Pot's full of water.", 3)
-            if {"grind", "fill"} <= self.done:
-                self.after(1.2, lambda: self.toast.show("Now put it on the STOVE (E)!", 3.5))
+                self.carry, m.carry = "milk", self.room.fx["milk"]
+                self.sfx.play("creak", volume=.5)
+                if "brew" in self.done:
+                    self.toast.show("Got the milk!  Into the pan with it (E at the stove).", 3.5)
+                else:
+                    self.toast.show("Got the milk!  It goes in once the tea has boiled.", 3.5)
+            if step in ("grind", "fill") and {"grind", "fill"} <= self.done and "brew" not in self.done:
+                self.after(1.2, lambda: self.toast.show("Now put the tea on the STOVE (E)!", 3.5))
 
-    def start_brew(self):
-        self.brewing, self.brew_t = True, 0.0
-        self.room.overlays["pot"].show(frame=1, play=True, cycle=[1, 2], ms=260)
-        self.room.overlays["flame"].show(play=True)
-        self.sfx.play("click")
-        self.toast.show("Brewing...  keep him busy!", 3.5)
+    def start_brew(self, what):
+        self.brewing, self.brew_t = what, 0.0
+        pot = self.room.overlays["pot"]
+        if what == "tea":
+            pot.show(frame=1, play=True, cycle=[1, 2], ms=260)
+            self.room.overlays["flame"].show(play=True)
+            self.sfx.play("click")
+            self.toast.show("Black tea, cardamom, sugar... boiling.  Keep him busy!", 3.5)
+        else:
+            self.carry, self.mouse.carry = None, None
+            pot.show(frame=5, play=True, cycle=[5, 6], ms=240)
+            self.sfx.play("pour")
+            self.after(.6, lambda: self.sfx.stop("pour"))
+            self.toast.show("In goes the milk...  let it boil up!", 3.5)
 
     def update_brew(self, dt):
         if not self.brewing:
             return
+        what, secs = self.brewing, BOIL_SECS[self.brewing]
         self.brew_t += dt
         self.gurgle_t -= dt
-        if self.gurgle_t <= 0 and self.brew_t > 3:
-            self.sfx.play("gurgle", volume=.5 + .5 * self.brew_t / BREW_SECS, pan=.47)
-            self.gurgle_t = random.uniform(.9, 1.6) * (1.3 - self.brew_t / BREW_SECS)
-        if self.brew_t >= BREW_SECS:
-            self.brewing = False
+        if self.gurgle_t <= 0 and self.brew_t > 2:
+            self.sfx.play("gurgle", volume=.5 + .5 * self.brew_t / secs, pan=.47)
+            self.gurgle_t = random.uniform(.9, 1.6) * (1.3 - self.brew_t / secs)
+        if self.brew_t < secs:
+            return
+        self.brewing = None
+        if what == "tea":                                   # dark and strong; it keeps simmering for the milk
             self.done.add("brew")
+            self.sfx.play("ding", pan=.47, volume=.6)
+            if self.carry == "milk":
+                self.toast.show("The tea's dark and strong.  Now the milk (E at the stove)!", 4)
+            else:
+                self.toast.show("The tea's dark and strong.  Now the MILK - it's in the fridge!", 4)
+        else:
+            self.done.add("boil")
             self.room.overlays["pot"].show(frame=3, play=True, cycle=[3, 4], ms=200)
             self.room.overlays["flame"].hide()
             self.sfx.play("ding", pan=.47)
-            self.toast.show("COFFEE'S READY!  Pour a cup (E at the stove).", 4)
+            self.toast.show("KARAK'S READY!  Pour a glass (E at the stove).", 4)
 
     def pour(self):
-        self.carry = True
+        self.carry = "glass"
         self.mouse.carry = self.room.fx["mug"]
         self.done.add("pour")
         self.sfx.play("pour")
@@ -277,20 +296,27 @@ class KitchenLevel:
         if self.boss.state == "tired":
             self.toast.show("He's worn out - quick, give it to him!", 4)
         else:
-            self.toast.show("A hot cup of coffee.  Now wear him out... and don't spill it!", 4.5)
+            self.toast.show("A hot glass of karak.  Now wear him out... and don't spill it!", 4.5)
 
     def spill(self):
         if not self.carry:
             return
-        self.carry, self.mouse.carry = False, None
-        self.done.discard("pour")
+        what = self.carry
+        self.carry, self.mouse.carry = None, None
         m = self.mouse
+        col = (206, 148, 92) if what == "glass" else (250, 250, 244)
         for _ in range(14):
-            b = Bit(dot((110, 66, 40), 1), m.x + random.uniform(-4, 4), m.y, 50, random.uniform(-70, 70),
+            b = Bit(dot(col, 1), m.x + random.uniform(-4, 4), m.y, 50, random.uniform(-70, 70),
                     random.uniform(-20, 30), random.uniform(20, 110), bounces=0)
             b.on_top = True
             self.bits.append(b)
-        self.toast.show("NOOO, the coffee!  Pour another cup at the stove.", 4)
+        if what == "glass":
+            self.done.discard("pour")
+            self.toast.show("NOOO, the karak!  Pour another glass at the stove.", 4)
+        else:
+            self.done.discard("milk")
+            self.progress["milk"] = 0.0
+            self.toast.show("The milk!  Get another bottle from the fridge.", 4)
 
     # ------------------------------------------------------------ the intro
     def update_intro(self, dt):
@@ -313,7 +339,7 @@ class KitchenLevel:
             self.toast.show("*SLAM*   ...phew.", 2)
         if at(2.1):
             m.facing = "down"
-            self.toast.show("COFFEE.  He needs his COFFEE.  NOW.", 2.6)
+            self.toast.show("KARAK.  He needs his KARAK.  NOW.", 2.6)
         for when, power in ((3.3, 4), (4.15, 5)):
             if at(when):
                 self.sfx.play("bash")
@@ -351,7 +377,7 @@ class KitchenLevel:
         self.state = "fight"
         self.checkpoint = "fight"
         self.hint_t = 26.0
-        self.toast.show("Make him COFFEE!    J tail whip (x3)    K roll    F mega sneeze", 7)
+        self.toast.show("Make him KARAK!   Fight him off with your tail (J), roll (K) and boogers (F).", 7)
 
     def _skip_to_fight(self):
         """retry: right at the fight (door smashed, he's in)"""
@@ -366,46 +392,25 @@ class KitchenLevel:
         self.state = "intro_done"
 
     # ------------------------------------------------------------ combat: her hits
-    def her_hits(self):
-        m, b = self.mouse, self.boss
-        for ev in m.events:
-            if not isinstance(ev, tuple):
-                continue
-            kind = ev[0]
-            if kind == "swing":
-                self.fx.append(Slash(m, m.facing, ev[1], ring=ev[1] == 3))
-            elif kind == "whip_hit":
-                self.strike(ev[1], spin=False)
-            elif kind == "spin_hit":
-                self.strike(3, spin=True)
-
-    def strike(self, step, spin):
-        m, b = self.mouse, self.boss
-        fx, fy = DIRS[m.facing]
-        px, py = (m.x, m.y) if spin else (m.x + fx * 22, m.y + fy * 14)
-        reach = 64 if spin else 50
-        if b and b.mode == "monster":
-            d = math.hypot(b.x - px, (b.y - py) * 1.6)
-            if d < reach and b.hurt(DAMAGE[step], m.x, m.y):
-                self.sniffles = min(1.0, self.sniffles + SNIFFLE_PER_HIT[step])
-                hx, hy = (m.x + b.x) / 2, (m.y + b.y) / 2
-                self.fx.append(Spark(hx, hy + 1, 30 + random.uniform(-6, 10), big=spin))
-                self.sfx.play("thwack", pan=b.x / VIEW_W)
-                self.hitstop = .07 if spin else .05
-                self.shake = max(self.shake, 2.5 if spin else 1.6)
-        # break little furniture with the tail (crate, bin, flour, chairs...)
-        box = (26, 18, 18) if spin else (16, 12, 12)
-        for p in list(self.room.props_at(px, py, box)):
-            if p.name in self.room.breakable:
-                self.destroy_prop(p, (m.x, 0))
-                self.sniffles = min(1.0, self.sniffles + .04)
+    def her_hits(self, strikes):
+        m, b = self.mouse, self.target()
+        for strike in strikes:
+            step, spin, (px, py), _ = strike
+            if b and self.combat.reaches(strike, b.x, b.y) and b.hurt(DAMAGE[step], m.x, m.y):
+                self.combat.landed(strike, b)
+            # break little furniture with the tail (crate, bin, flour, chairs...)
+            box = (26, 18, 18) if spin else (16, 12, 12)
+            for p in list(self.room.props_at(px, py, box)):
+                if p.name in self.room.breakable:
+                    self.destroy_prop(p, (m.x, 0))
+                    self.combat.gain(.04)
 
     def what_at(self, x, y, z, monster=True):
         fx0, fy0, fx1, fy1 = self.room.floor
         if not (fx0 <= x <= fx1 and fy0 <= y <= fy1 + 10):
             return "wall"
         b = self.boss
-        if monster and b and b.mode == "monster" and b.z < 20 and abs(x - b.x) < 30 and abs(y - b.y) < 16 and z < 120:
+        if monster and b and b.mode == "monster" and b.z < 20 and Combat.hits_body(b, x, y, z):
             return "monster"
         for p in self.room.props:
             x0, y0, x1, y1 = p.solid
@@ -413,24 +418,12 @@ class KitchenLevel:
                 return p.name
         return None
 
-    def fire_boogers(self):
-        m = self.mouse
-        dx, dy = DIRS[m.facing]
-        z = {"down": 22, "up": 32}.get(m.facing, 27)
-        spread = (-.32, 0, .32) if self.mega else (0,)
-        for s in spread:
-            ux, uy = dx - dy * s, dy + dx * s
-            d = math.hypot(ux, uy)
-            self.boogers.append(Booger(self.booger_fly, self.booger_splat, m.x + dx * 13,
-                                       m.y + max(dy, 0) * 4 + dy * 2, ux / d, uy / d, z))
-        self.mega = False
-
     def booger_hit(self, bg):
         self.sfx.play("splat", volume=.6 if bg.hit == "floor" else 1.0, pan=bg.x / VIEW_W)
         b = self.boss
         if bg.hit == "monster" and b:
-            if b.hurt(BOOGER_DAMAGE, self.mouse.x, self.mouse.y):
-                self.fx.append(Spark(bg.x, bg.y, bg.z))
+            if b.hurt(BOOGER_DAMAGE[getattr(bg, "mega", False)], self.mouse.x, self.mouse.y):
+                self.combat.splat_hit(bg, b)
             b.blind()
         elif bg.hit in self.room.breakable:
             p = self.room.prop(bg.hit)
@@ -493,12 +486,12 @@ class KitchenLevel:
             elif kind == "tired":
                 self.hitstop = .2
                 self.sfx.play("sparkle")
-                if self.carry:
-                    self.toast.show("He's WORN OUT!  Quick - give him the coffee (E next to him)!", 5)
-                elif "brew" in self.done:
-                    self.toast.show("He's WORN OUT!  Pour a cup at the stove - quick!", 5)
+                if self.carry == "glass":
+                    self.toast.show("He's WORN OUT!  Quick - give him the karak (E next to him)!", 5)
+                elif "boil" in self.done:
+                    self.toast.show("He's WORN OUT!  Pour a glass at the stove - quick!", 5)
                 else:
-                    self.toast.show("He's WORN OUT!  Hurry with that coffee!", 5)
+                    self.toast.show("He's WORN OUT!  Hurry with that karak!", 5)
             elif kind == "recovered":
                 self.toast.show("Too slow!  He's back up... and grumpy.", 3.5)
                 self.shake = 4
@@ -584,11 +577,11 @@ class KitchenLevel:
                 self.pickups.append(Pickup(room.fx["crumb"], cx + random.uniform(-6, 6), cy + 4,
                                            vx=random.uniform(-60, 60), vy=random.uniform(10, 50)))
 
-    # ------------------------------------------------------------ the coffee scene
+    # ------------------------------------------------------------ the karak scene
     def serve(self):
         b, m = self.boss, self.mouse
         self.state, self.serve_t = "serve", 0.0
-        self.carry, m.carry = False, None
+        self.carry, m.carry = None, None
         b.serve()
         b.facing = "down"
         mx, my = self.room.move(b.x, b.y, 0, 22, (6, 3, 2))
@@ -616,7 +609,7 @@ class KitchenLevel:
         if at(2.0):
             b.play("idle", force=True)
             b.frame = 4                                     # eyes pop wide
-            self.monster_say, self.monster_say_t = "...is that... COFFEE?!", 1.4
+            self.monster_say, self.monster_say_t = "...is that... KARAK?!", 1.4
         if at(3.2):
             b.drink()
         for s in (3.3, 3.9, 4.5, 5.1):
@@ -707,11 +700,8 @@ class KitchenLevel:
         if self.state in ("intro", "intro_done") and b and b.state == "chase":
             self.start_fight()
 
-        # what the mouse did last frame
-        if "sneeze" in m.events:
-            self.fire_boogers()
-        if b:
-            self.her_hits()
+        # what the mouse did last frame (whips, sneezes) + her boogers flying
+        self.her_hits(self.combat.update(dt, self.target(), self.what_at, self.booger_hit))
 
         if self.state == "tickle":
             self.update_tickle(dt)
@@ -722,8 +712,8 @@ class KitchenLevel:
         if self.working:
             self.update_work(dt, keys)
         self.update_brew(dt)
-        if "brew" in self.done and "pour" not in self.done or self.brewing:
-            self.steam(201, 12, dt, 4 if self.brewing else 9)       # out of the pot's spout
+        if self.brewing or "brew" in self.done and "pour" not in self.done:
+            self.steam(208, 22, dt, 9 if "boil" in self.done else 5)  # out of the pan
 
         # nudge hints while you're stuck
         if self.state == "fight":
@@ -731,19 +721,13 @@ class KitchenLevel:
             if self.hint_t <= 0:
                 self.hint_t = 22.0
                 nxt = self.next_step()
-                if nxt and nxt in NEXT_HINT and not (nxt == "brew" and self.brewing):
+                if nxt and nxt in NEXT_HINT and not (nxt in ("brew", "boil") and self.brewing):
                     self.toast.show(NEXT_HINT[nxt], 5)
 
         if b:
             b.update(dt, room, m)
             self.boss_events()
             m.blockers = [(b.x, b.y, 50, 18)] if b.mode == "monster" and b.z < 10 else []
-        for bg in self.boogers[:]:
-            was = bg.splatted
-            if not bg.update(dt, self.what_at):
-                self.boogers.remove(bg)
-            elif bg.splatted and not was:
-                self.booger_hit(bg)
         for g in self.globs[:]:
             was = g.splatted
             if not g.update(dt, lambda x, y, z: self.what_at(x, y, z, monster=False)):
@@ -782,14 +766,14 @@ class KitchenLevel:
                     return s
                 continue
             if s == "serve":
-                return s if self.boss and self.boss.state == "tired" and self.carry else None
+                return s if self.boss and self.boss.state == "tired" and self.carry == "glass" else None
             if s not in self.done:
                 return s
         return None
 
     # ------------------------------------------------------------ draw
     def actors(self):
-        out = list(self.boogers) + list(self.globs) + list(self.bits) + list(self.pickups) + list(self.fx)
+        out = self.combat.actors() + list(self.globs) + list(self.bits) + list(self.pickups) + list(self.fx)
         if self.mug:
             out.append(self.mug)
         if self.boss:
@@ -811,11 +795,12 @@ class KitchenLevel:
 
         # bars over the counter while working / brewing
         if self.working:
-            step = "grind" if self.working == "grinder" else "fill"
+            step = WORK[self.working][0]
             ui.bar(surf, round(m.x) - 14, round(m.y) - 64, 28, self.progress[step], (240, 200, 90))
         if self.brewing:
             bx, by = self.spots["stove"]["bar"]
-            ui.bar(surf, bx - 16, by, 32, self.brew_t / BREW_SECS, (176, 120, 72))
+            ui.bar(surf, bx - 16, by, 32, self.brew_t / BOIL_SECS[self.brewing],
+                   (150, 64, 36) if self.brewing == "tea" else (206, 148, 92))
 
         if b and self.monster_say_t > 0 and self.monster_say:
             ui.bubble(surf, self.monster_say, (round(b.x), round(b.y - b.z) - b.head_top - 4))
@@ -831,7 +816,7 @@ class KitchenLevel:
         if b and self.state in ("fight", "tickle", "dead", "intro_done"):
             sub = None
             if b.state == "tired":
-                sub = "WORN OUT!   give him the coffee!"
+                sub = "WORN OUT!   give him the karak!"
             elif b.phase == 2:
                 sub = "(really NOT a morning mouse)"
             ui.boss_bar(surf, "THE MONSTER HUSBAND", b.hp / MAX_HP, b.trail / MAX_HP, sub,
@@ -839,8 +824,7 @@ class KitchenLevel:
             if b.state == "tired":
                 ui.bar(surf, VIEW_W // 2 - 40, 44, 80, b.timer / TIRED_SECS, (150, 190, 250), h=2)
         if self.state in ("fight", "tickle", "dead"):
-            ui.half_hearts(surf, self.hearts, HEARTS, pos=(6, 4), scale=2)
-            ui.meter(surf, self.sniffles, SNEEZE_COST, pos=(8, 22))
+            self.combat.draw_hud(surf, self.hearts, HEARTS)
             items = []
             for s in STEPS:
                 if s == "tire":
@@ -849,13 +833,15 @@ class KitchenLevel:
                     items.append((STEP_LABEL[s], False))
                 else:
                     label = STEP_LABEL[s]
-                    if s == "brew" and self.brewing:
-                        label = "Brewing... (%d s)" % math.ceil(BREW_SECS - self.brew_t)
+                    if s == {"tea": "brew", "milk": "boil"}.get(self.brewing):
+                        label = "Boiling... (%d s)" % math.ceil(BOIL_SECS[self.brewing] - self.brew_t)
                     items.append((label, s in self.done))
-            ui.checklist(surf, "Coffee for him", items, pos=(20, 212))
-        self.toast.draw(surf, y=50)
+            ui.checklist(surf, "Karak for him", items, pos=(20, 186))
+        self.toast.draw(surf, y=52)
         if self.state == "dead" and self.end_t > 1.2:
-            ui.title(surf, "TICKLED TO DEATH", "R - try again        Shift+R - start the kitchen over",
+            ui.title(surf, "TICKLED TO DEATH", "R - try again      Shift+R - start the kitchen over      Esc - menu",
                      color=(255, 140, 150))
         elif self.state == "won" and self.end_t > .3:
-            ui.title(surf, "GOOD MORNING!", "Coffee: the only cure for a monster husband.      (R - play again)")
+            ui.title(surf, "GOOD MORNING!", "Karak: the only known cure for a monster husband.")
+            ui.text(surf, "Enter - level 3: getting ready      R - replay      Esc - menu",
+                    (VIEW_W // 2, VIEW_H // 2 + 18), size=16, center=True, color=(255, 226, 120))

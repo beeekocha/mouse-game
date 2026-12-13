@@ -2,45 +2,54 @@
 Level 1 - the bedroom.
 
   1. Night. You and your husband are asleep in bed (he's the lump on the left, snoring Zzz).
-     The alarm clock rings. You open your eyes. Press an arrow key / WASD to get up.
+     The alarm clock rings. You open your eyes... he's SQUEEZING you in his sleep, tail wrapped round you.
+     Tap the arrow keys / WASD to wriggle free (he squeezes back now and then), then you hop out of bed.
   2. Morning jobs: turn off the alarm (E next to it) and open the curtains (E under the window).
-  3. WAKE HIM UP. Five ways, each works once, each makes him grumpier (see husband.py):
+  3. WAKE HIM UP. Any TWO of these (each way works once, each makes him grumpier, see husband.py):
        - sneeze a booger on him (F)                 - fart-jump next to the bed: you bounce on him
        - alarm clock next to his ear (carry it, E)  - splash him with your glass of water
-       - tickle his nose with thread from the spool - (cheese? he eats it in his sleep. Doesn't count.)
-  4. The fifth one... he TRANSFORMS: the bed shakes, the quilt bulges, he bursts out as a HUGE monster
-     mouse, leaps down, ROARS.
+       - tickle his nose with thread from the spool - tail-slap him (J, on his side of the bed)
+       - (cheese? he eats it in his sleep. Doesn't count.)
+  4. ...he STILL won't get up. So she uses her SECRET TECHNIQUE: an anime magical-girl cut-in
+     ("IN THE NAME OF THE MORNING...") and a flying belly-slam from the ceiling. That does it:
+     he TRANSFORMS - the bed shakes, the quilt bulges, he bursts out as a HUGE monster mouse, leaps
+     down, ROARS. (You can move again as soon as you've landed from your jump back.)
   5. ESCAPE: the door is locked - the key is in the button jar on the dresser. Grab it, get out the door.
      He hunts you by sound (sneak = silent!), charges, pounds the floor, smashes the furniture.
-     If he catches you he tickles you (-1 heart). 3 hearts. Tickled to death = R to retry from the monster.
+     Her moves are the same as in the kitchen (combat.py): whip makes him stumble, the SPIN dazes him,
+     roll through him, boogers in the eye. Caught = tickled (-1 heart); shockwaves -1/2.
+     3 hearts (in halves). Tickled to death = R to retry from the monster.
 """
 import math
 import random
 
 import pygame
 
-from fx import Bit, Booger, Puff, Shockwave, dot
+from combat import Combat, strip
+from fx import Bit, Puff, Shockwave, Sparkles, Charms, sunburst, dot
 from husband import SleepingHusband
 from lighting import Darkness, glow
 from monster import Monster
-from settings import VIEW_W, VIEW_H, KEYS_MOVE, KEYS_USE, KEYS_SNEEZE, MOUSE_DIR
+from settings import VIEW_W, VIEW_H, KEYS_MOVE, KEYS_LEFT, KEYS_RIGHT, KEYS_USE, MOUSE_DIR
 import ui
 
 ITEM_METHOD = {"clock": "clock", "glass": "water", "thread": "thread", "cheese": "cheese"}
 HINTS = {
-    "booger": "Psst... a big sneeze (F) right at his snout?",
+    "booger": "Psst... how about a big sneeze (F), right on his snout?",
     "bounce": "Psst... stand by his side of the bed and jump + fart (Space, Space)!",
-    "clock": "Psst... that alarm clock would sound GREAT next to his ear.",
-    "water": "Psst... there's a glass of water on your nightstand.",
-    "thread": "Psst... a bit of thread from the spool tickles noses.",
+    "clock": "Psst... that alarm clock would sound GREAT right by his ear.",
+    "water": "Psst... there's a glass of water on your nightstand. Just saying.",
+    "thread": "Psst... a bit of thread from the spool is GREAT for tickling noses.",
+    "whip": "Psst... stand on his side of the bed and give him a tail slap (J).",
 }
-HEARTS = 3
-DIRS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
-
-
-def strip(path, n, size=16):
-    sheet = pygame.image.load(path).convert_alpha()
-    return [sheet.subsurface((i * size, 0, size, size)).copy() for i in range(n)]
+HEARTS = 3                          # 6 half hearts, like the kitchen
+WAKE_NEEDED = 2                     # wake-ups before she loses patience and uses her secret technique
+FREE_PER_TAP = .16                  # wriggling free of his sleepy squeeze: each arrow tap...
+FREE_DECAY = .12                    # ...it slips back this much per second if you stop...
+SQUEEZE_BACK = .08                  # ...and every few seconds he squeezes tighter
+CUDDLE_TALK = ["mmh... my big cheese...", "nnno... stay...", "five more minutes... with you...",
+               "mmh... warm...", "*squeeze*", "zzz... mine..."]
+SPECIAL_LINES = ("IN THE NAME OF THE MORNING...", "...WAKE UP, YOU BIG CHEESEBALL!!")
 
 
 class BedroomIntro:
@@ -59,13 +68,15 @@ class BedroomIntro:
         self.icon_t = 0.0
         self.husband = SleepingHusband(room, sfx)
         self.monster = None
-        self.boogers, self.bits, self.waves = [], [], []
+        self.combat = Combat(self, mouse, sfx)      # her moves: whip, roll, sneeze (same as the kitchen)
+        self.bits, self.waves = [], []
+        self.hitstop = 0.0
         self.later = []                     # [secs, fn] - things that happen a moment later
         self.carry = None                   # clock / glass / thread / cheese / key
         self.clock_at, self.glass_there, self.cheese_eaten = "right", True, False
         self.ringing = False
         self.key_taken, self.key_floor = False, None
-        self.hearts = HEARTS
+        self.hearts = 2 * HEARTS
         self.shake = 0.0
         self.checkpoint = None
         self.hint_t = 25.0
@@ -74,12 +85,19 @@ class BedroomIntro:
         self.bounce_step = 0
         self.tickle_t, self.giggle_t = 0.0, 0.0
         self.end_t = 0.0
-        self.booger_fly = strip(MOUSE_DIR / "booger_fly.png", 2)
-        self.booger_splat = strip(MOUSE_DIR / "booger_splat.png", 3)
+        self.booger_splat = self.combat.booger_splat
+        self.special_t, self.special_pending = None, False     # her secret wake-up technique
+        self.pose = strip(MOUSE_DIR / "title_pose.png", 4, 80)
+        self.sparkles = Sparkles(rate=26)
+        self.charms = Charms(rate=5)                # hearts + stars round her in the cut-in
+        self.her_say, self.her_say_t = None, 0.0
         self.next_level = None              # main.py switches to it (after the win: the kitchen)
 
         ov = room.overlays
-        ov["wife_asleep"].show()
+        ov["wife_squeezed"].show(frame=4)  # asleep... in his squeeze
+        self.husband.cuddle(True)
+        self.free, self.wriggle_t, self.tight_t, self.squeeze_t, self.taps = 0.0, 0.0, 0.0, 2.6, 0
+        self.idle_t = 0.0
         ov["clock"].show(frame=1, play=True, cycle=[1, 2], ms=70)
         ov["glass"].show()
         room.decor["window"].show(frame=0)
@@ -95,7 +113,7 @@ class BedroomIntro:
     # ------------------------------------------------------------ input
     @property
     def control(self):
-        return self.state in ("play", "escape")
+        return self.state in ("play", "escape", "transform")
 
     @property
     def retry_point(self):
@@ -107,10 +125,10 @@ class BedroomIntro:
             self.next_level = "kitchen"
         elif self.state == "awake" and key in KEYS_MOVE:
             self.get_up()
-        elif self.control and key in KEYS_USE:
+        elif self.state == "squeezed" and key in KEYS_MOVE:
+            self.wriggle(key)
+        elif self.control and not self.combat.key(key, self.monster) and key in KEYS_USE:
             self.use()
-        elif self.control and key in KEYS_SNEEZE:
-            self.mouse.sneeze()
 
     def _in(self, name):
         return self.room.in_zone(self.mouse, self.spots[name]["use_from"])
@@ -127,7 +145,7 @@ class BedroomIntro:
                 return "curtains"
             if not self.chores_done:
                 return None
-            if self._in("husband") and not self.husband.awake:
+            if self._in("husband") and not self.husband.awake and not self.special_pending:
                 return "husband"
             if self._in("alarm") and self.carry is None and (self.clock_at == "right" or self.glass_there):
                 return "alarm"
@@ -193,14 +211,60 @@ class BedroomIntro:
         self.later.append([secs, fn])
 
     # ------------------------------------------------------------ story beats: the morning
-    def get_up(self):
+    def wriggle(self, key):
+        """one tap of an arrow key while he's squeezing you"""
+        self.taps += 1
+        self.idle_t = 0.0
+        self.free = min(1.0, self.free + FREE_PER_TAP)
+        left = key in KEYS_LEFT if key in KEYS_LEFT + KEYS_RIGHT else self.taps % 2   # else: one way, then the other
+        self.wriggle_t = .13
+        self.room.overlays["wife_squeezed"].show(frame=1 if left else 2)
+        if self.taps % 3 == 1:
+            self.sfx.play("squeak", volume=.8, pan=.55)
+        if self.free >= 1:
+            self.break_free()
+
+    def break_free(self):
+        self.husband.cuddle(False)
+        self.husband.say("mmh... *smack smack*  zzz...", 2.2)
+        self.husband.jolt(.3, 1)
+        self.sfx.play("boing", volume=.6, pan=.55)
+        self.sfx.play("squeak_jump", pan=.55)
+        self.toast.show("FREE!", 1.2)
+        self.get_up(height=24)
+
+    def update_squeeze(self, dt):
+        ov = self.room.overlays["wife_squeezed"]
+        self.free = max(0.0, self.free - FREE_DECAY * dt)
+        self.wriggle_t -= dt
+        self.tight_t -= dt
+        self.squeeze_t -= dt
+        self.idle_t += dt
+        if self.squeeze_t <= 0:                                  # he squeezes tighter
+            self.squeeze_t = random.uniform(2.3, 3.3)
+            self.tight_t = .5
+            self.free = max(0.0, self.free - SQUEEZE_BACK)
+            self.husband.say(random.choice(CUDDLE_TALK), 1.8)
+            self.husband.jolt(.25, 1)
+            self.sfx.play(random.choice(("mumble", "snort")), volume=.6, pan=.45)
+            self.sfx.play("squeak", volume=.9, pan=.55)
+        if self.tight_t > 0:
+            ov.show(frame=3)
+        elif self.wriggle_t <= 0 and ov.frame != 0:
+            ov.show(frame=0)
+        if self.idle_t > 5 and self.taps < 20:
+            self.idle_t = 0.0
+            self.toast.show("He won't let go!  TAP the arrow keys (or WASD) to wriggle free!", 4)
+
+    def get_up(self, height=16):
         ov = self.room.overlays
+        ov["wife_squeezed"].hide()
         ov["wife_awake"].hide()
         ov["wife_gone"].show()
         m = self.mouse
         m.hidden = False
         m.x, m.y = self.spots["wife_in_bed"]
-        m.hop_to(*self.spots["get_up_landing"], z0=12, height=16, facing="right")
+        m.hop_to(*self.spots["get_up_landing"], z0=12, height=height, facing="right")
         self.state = "hop"
 
     def alarm_off(self):
@@ -223,7 +287,7 @@ class BedroomIntro:
     def check_chores(self):
         if not self.alarm_on and self.curtains_open:
             self.chores_done = True
-            self.toast.show("...and he is STILL snoring.  Time to WAKE HIM UP!", 6)
+            self.toast.show("...and he's STILL snoring.  Time to WAKE HIM UP!", 6)
             self.hint_t = 30.0
 
     # ------------------------------------------------------------ waking him up
@@ -231,7 +295,7 @@ class BedroomIntro:
         item = self.carry
         h = self.husband
         if item is None:
-            self.toast.show("He's out cold. Bring something from around the room... or sneeze on him (F).", 4)
+            self.toast.show("He's out cold.  Find something around the room... or just sneeze on him (F).", 4)
             return
         self.drop_carry()
         if item == "clock":
@@ -275,23 +339,127 @@ class BedroomIntro:
             self.after(2.4, lambda: self.toast.show("He ATE it.  In his sleep.  ...and he's still snoring.", 4))
 
     def poke(self, method):
-        """a wake-up attempt landed: he gets grumpier"""
+        """a wake-up attempt landed: he gets grumpier. Two of them, and she's out of patience"""
         h = self.husband
+        if self.special_pending or h.awake:
+            return
         r = h.poke(method)
         self.hint_t = 25.0
         if r == "transform":
             self.start_transform()
         elif r == "ok":
-            if h.grumpy == 3 and self._in("husband"):
-                kx = -200 if self.mouse.x < 200 else 200
-                if self.mouse.hurt(kx, 90):
-                    self.sfx.play("hurt")
-                    self.toast.show("OW!  He swatted you with his tail!")
-            elif h.grumpy == 4:
-                self.rage.target = .35
-                self.toast.show("Uh-oh... that's not a happy eye.  One more and he's UP.", 5)
-            elif method == "booger":
+            if method == "booger":
                 self.toast.show("Bullseye!  Right on the snout.")
+            elif method == "whip":
+                self.toast.show("THWACK!  A tail slap, right on the snout.")
+            if h.grumpy >= WAKE_NEEDED:
+                self.special_pending = True
+                self.after(2.4, self.start_special)
+
+    # ------------------------------------------------------------ her secret technique (the surprise)
+    def start_special(self):
+        """'...and he rolls over. AGAIN.' - she's had it: an anime cut-in, then a belly-slam from the ceiling"""
+        if self.state not in ("play", "bounce"):
+            self.after(.5, self.start_special)
+            return
+        m = self.mouse
+        self.drop_carry()
+        self.state, self.special_t = "special", 0.0
+        m.facing = "down"
+        self.her_say, self.her_say_t = "...Fine.  You leave me NO choice.", 2.0
+        self.sfx.play("growl", volume=.4)
+
+    def update_special(self, dt):
+        t0 = self.special_t
+        self.special_t = t = t0 + dt
+        m, h = self.mouse, self.husband
+
+        def at(s):
+            return t0 < s <= t
+
+        if at(1.6):                                         # CUT-IN: pink rays, her twirling, the catchphrase
+            m.hidden = True
+            self.sfx.play("sparkle")
+            self.sfx.play("squeak_jump")
+            self.sparkles.burst(VIEW_W // 2, VIEW_H // 2, 24, 60)
+            self.charms.burst(VIEW_W // 2, VIEW_H // 2 - 10, 14, start=60)
+        if at(2.6) or at(3.3):
+            self.sfx.play("sparkle", volume=.8)
+        if 1.6 < t < 4.4:
+            self.sparkles.update(dt, (60, 30, VIEW_W - 60, VIEW_H - 30))
+            self.charms.update(dt, around=(VIEW_W // 2, VIEW_H // 2 - 10, 70, 110))
+        else:
+            self.sparkles.update(dt)
+            self.charms.update(dt)
+        if at(4.4):                                         # back in the room: she's up by the ceiling...
+            self.sfx.play("whoosh")
+        if at(5.0):                                         # ...SLAM onto his belly
+            x, y = self.spots["on_husband"]
+            self.sfx.play("boom")
+            self.sfx.play("boing")
+            self.shake = 7
+            self.waves.append(Shockwave(x, y + 30, r_max=70))
+            h.jolt(.8, 4)
+            self.sparkles.burst(x, y - 10, 20, 50)
+            if m.fart_fx:
+                p = Puff(m.fart_fx, x + 4, y + 12, x, 200, vx=-6, vy=4)
+                p.on_top = True
+                m.puffs.append(p)
+            self.toast.show("BOING!!", 1.4)
+            m.hidden = False
+            m.x, m.y = x, y
+            m.hop_to(*self.spots["bounce_landing"], z0=24, height=30, facing="down")
+        if at(6.0):                                         # ...silence. One red eye.
+            h.grumpy = 4
+            h.show()
+            h.quiet = 1e9
+            h.say("...", 1.2)
+            self.sfx.play("growl", volume=.6)
+            self.rage.target = .35
+            self.toast.show("...uh-oh.", 1.8)
+        if at(7.2):
+            self.state = "play"
+            self.start_transform()
+
+    def draw_special(self, surf):
+        t = self.special_t
+        if t is None or self.state != "special":
+            return
+        if 1.6 < t < 4.4:                                   # the anime cut-in
+            k = min(1.0, (t - 1.6) / .15, (4.4 - t) / .15)
+            sunburst(surf, (VIEW_W // 2, VIEW_H // 2 - 10), t * .9, alpha=round(235 * k))
+            frame = self.pose[int(t * 5) % 4]
+            img = pygame.transform.scale_by(frame, 2)
+            spin = 360 * max(0.0, min(1.0, (t - 1.8) / .5)) * 2 if t < 2.3 else 18 * math.sin(t * 5)
+            img = pygame.transform.rotate(img, spin)
+            y = VIEW_H // 2 - 10 + math.sin(t * 4) * 6
+            surf.blit(img, img.get_rect(center=(VIEW_W // 2, round(y))))
+            self.sparkles.draw(surf)
+            self.charms.draw(surf)
+            if t > 2.4:
+                ui.text(surf, SPECIAL_LINES[0], (VIEW_W // 2, 30), color=(255, 255, 255), size=26, center=True,
+                        outline=(196, 60, 120))
+            if t > 3.2:
+                ui.text(surf, SPECIAL_LINES[1], (VIEW_W // 2, VIEW_H - 50), color=(255, 236, 140), size=26,
+                        center=True, outline=(196, 60, 120))
+            return
+        if 4.4 <= t < 5.0:                                  # diving down from the ceiling, spinning
+            x, y = self.spots["on_husband"]
+            k = (t - 4.4) / .6
+            img = pygame.transform.rotate(self.pose[0], -720 * k)
+            surf.blit(img, img.get_rect(center=(x, round(-30 + (y - 20 + 30) * k * k))))
+        self.sparkles.draw(surf)
+
+    def her_strikes(self, strikes):
+        m, mon = self.mouse, self.monster
+        for strike in strikes:
+            if mon and self.combat.reaches(strike, mon.x, mon.y) and mon.whipped(strike[1], m.x, m.y):
+                self.combat.landed(strike, mon)
+            elif (self.state == "play" and self.chores_done and not self.husband.awake and self._in("husband")
+                  and "whip" not in self.husband.tried):
+                self.sfx.play("slap", pan=m.x / VIEW_W)
+                self.husband.jolt(.4, 2)
+                self.after(.3, lambda: self.poke("whip"))
 
     def start_bounce(self):
         """fart-jumped next to his side of the bed: land on his belly, BOING, bounce off"""
@@ -388,6 +556,7 @@ class BedroomIntro:
         self.alarm_on, self.curtains_open, self.chores_done = False, True, True
         ov["clock"].show(frame=0)
         ov["wife_asleep"].hide()
+        ov["wife_squeezed"].hide()
         ov["wife_gone"].show()
         room.decor["window"].show(frame=2)
         self.dark.amount = self.dark.target = 0.0
@@ -427,18 +596,18 @@ class BedroomIntro:
             elif kind == "say":
                 self.monster_say, self.monster_say_t = ev[1], 2.4
 
-    def hurt_her(self, kx, ky):
+    def hurt_her(self, kx, ky, halves=1):
         if self.state != "escape":
             return
         if self.mouse.hurt(kx, ky):
-            self.hearts -= 1
+            self.hearts -= halves
             self.sfx.play("hurt")
             if self.hearts <= 0:
                 self.after(.5, self.die)
 
     def start_tickle(self):
         self.state, self.tickle_t, self.giggle_t = "tickle", 0.0, 0.0
-        self.hearts -= 1
+        self.hearts -= 2
         self.mouse.pin("laugh", "down")
         self.mouse.on_top = True                            # squashed against his belly, in front of everything
         self.monster.grab()
@@ -497,7 +666,7 @@ class BedroomIntro:
         self.after(.7, lambda: self.sfx.play("win"))
         if self.monster:
             self.monster.freeze()
-            self.monster_say, self.monster_say_t = "NOOO!!  ...wait, is that coffee?", 4
+            self.monster_say, self.monster_say_t = "NOOO!!  ...wait, is that karak?", 4
 
     # ------------------------------------------------------------ smashing things
     def shatter(self, img, pos, base, power=1.0, center=None, tile=6):
@@ -557,7 +726,7 @@ class BedroomIntro:
         if not (fx0 <= x <= fx1 and fy0 <= y <= fy1 + 10):
             return "wall"
         mon = self.monster
-        if mon and mon.state not in ("hop",) and abs(x - mon.x) < 28 and abs(y - mon.y) < 16 and z < 120:
+        if mon and mon.state not in ("hop",) and Combat.hits_body(mon, x, y, z):
             return "monster"
         for p in self.room.props:
             x0, y0, x1, y1 = p.solid
@@ -566,13 +735,6 @@ class BedroomIntro:
                     return "husband"
                 return p.name
         return None
-
-    def fire_booger(self):
-        m = self.mouse
-        dx, dy = DIRS[m.facing]
-        z = {"down": 22, "up": 32}.get(m.facing, 27)
-        self.boogers.append(Booger(self.booger_fly, self.booger_splat, m.x + dx * 13, m.y + max(dy, 0) * 4 + dy * 2,
-                                   dx, dy, z))
 
     def booger_hit(self, b):
         self.sfx.play("splat", volume=.6 if b.hit == "floor" else 1.0, pan=b.x / VIEW_W)
@@ -601,24 +763,27 @@ class BedroomIntro:
                 self.later.remove(item)
                 item[1]()
 
-        # what the mouse did last frame
-        if "sneeze" in m.events:
-            self.fire_booger()
+        # what the mouse did last frame (whips, sneezes) + her boogers flying
+        self.her_strikes(self.combat.update(dt, self.monster, self.what_at, self.booger_hit))
         if "double_jump" in m.events and self.state == "play" and self.chores_done and self._in("husband") \
-                and "bounce" not in self.husband.tried and not self.husband.awake:
+                and "bounce" not in self.husband.tried and not self.husband.awake and not self.special_pending:
             self.start_bounce()
         if "hop_done" in m.events and self.state == "bounce":
             self.bounce_landed()
 
         if self.state == "asleep" and self.t > 1.6:
-            room.overlays["wife_asleep"].hide()
-            room.overlays["wife_awake"].show()
-            self.state = "awake"
-            self.toast.show("Ugh, that alarm...   (press an arrow key to get up)", 99)
+            room.overlays["wife_squeezed"].show(frame=0)
+            self.state = "squeezed"
+            self.sfx.play("squeak", pan=.55)
+            self.toast.show("Ugh, that alarm... and he's SQUEEZING you!   Tap the arrow keys to wriggle free!", 99)
+        elif self.state == "squeezed":
+            self.update_squeeze(dt)
         elif self.state == "hop" and not m.hop:
             m.facing = "down"
             self.state = "play"
             self.toast.show("Turn off the alarm and let some light in.", 5)
+        elif self.state == "special":
+            self.update_special(dt)
         elif self.state == "transform":
             self.update_transform(dt)
         elif self.state == "tickle":
@@ -627,7 +792,7 @@ class BedroomIntro:
             self.end_t += dt
 
         # hints while you're stuck waking him
-        if self.state == "play" and self.chores_done and not self.husband.awake:
+        if self.state == "play" and self.chores_done and not self.husband.awake and not self.special_pending:
             self.hint_t -= dt
             if self.hint_t <= 0:
                 self.hint_t = 22.0
@@ -648,12 +813,7 @@ class BedroomIntro:
         if self.monster:
             self.monster.update(dt, room, m)
             self.monster_events()
-        for b in self.boogers[:]:
-            was = b.splatted
-            if not b.update(dt, self.what_at):
-                self.boogers.remove(b)
-            elif b.splatted and not was:
-                self.booger_hit(b)
+        self.her_say_t -= dt
         self.bits = [b for b in self.bits if b.update(dt)]
         for w in self.waves[:]:
             if not w.update(dt):
@@ -661,12 +821,12 @@ class BedroomIntro:
             elif not w.hit_done and w.reaches(m.x, m.y) and m.z < 4 and not m.pinned and not m.hidden:
                 w.hit_done = True
                 d = math.hypot(m.x - w.x, m.y - w.y) or 1
-                self.hurt_her((m.x - w.x) / d * 220, (m.y - w.y) / d * 220)
+                self.hurt_her((m.x - w.x) / d * 220, (m.y - w.y) / d * 220, halves=1)
         room.floor_fx = self.waves
 
     # ------------------------------------------------------------ draw
     def actors(self):
-        out = list(self.boogers) + list(self.bits)
+        out = self.combat.actors() + list(self.bits)
         if self.monster:
             out.append(self.monster)
         return out
@@ -705,6 +865,8 @@ class BedroomIntro:
             key = self.room.fx["key"]
             surf.blit(key, (round(self.key_floor[0] - key.get_width() / 2), round(self.key_floor[1] - 8)))
         self.husband.draw(surf, ui.bubble)
+        if self.her_say_t > 0 and self.her_say and not self.mouse.hidden:
+            ui.bubble(surf, self.her_say, (round(self.mouse.x), round(self.mouse.y) - 52))
         if self.monster and self.monster_say_t > 0 and self.monster_say:
             ui.bubble(surf, self.monster_say, (round(self.monster.x), round(self.monster.y - self.monster.z) - self.monster.head_top - 4))
 
@@ -714,17 +876,24 @@ class BedroomIntro:
             bob = round(math.sin(self.icon_t * 6) * 1.5)
             surf.blit(self.room.fx["key_e"], (x, y + bob))
 
+        if self.state == "squeezed":
+            x, y = self.spots["wife_in_bed"]                     # under the foot of the bed
+            ui.text(surf, "WRIGGLE FREE!", (x - 22, y + 44), size=15, center=True, color=(255, 200, 215))
+            ui.bar(surf, x - 52, y + 54, 60, self.free, (250, 150, 180), h=5)
         if self.state in ("play", "bounce") and not self.chores_done:
             ui.checklist(surf, "Morning", [("Turn off the alarm", not self.alarm_on),
                                            ("Open the curtains", self.curtains_open)], pos=(20, 256))
         if self.monster and self.state in ("escape", "tickle", "dead", "won"):
-            ui.hearts(surf, self.hearts, HEARTS, pos=(86, 259), scale=1)
             ui.checklist(surf, "ESCAPE!", [("Grab the key (dresser)", self.key_taken),
                                            ("Get out the door", self.state == "won")], pos=(20, 256))
-        self.toast.draw(surf)
+        if self.state not in ("asleep", "squeezed", "special"):
+            self.combat.draw_hud(surf, self.hearts, HEARTS)
+        self.draw_special(surf)
+        if self.state != "special" or not 1.6 < self.special_t < 4.4:
+            self.toast.draw(surf)
         if self.state == "dead" and self.end_t > 1.2:
-            ui.title(surf, "TICKLED TO DEATH", "R - try again        Shift+R - start over", color=(255, 140, 150))
+            ui.title(surf, "TICKLED TO DEATH", "R - try again      Shift+R - start over      Esc - menu", color=(255, 140, 150))
         elif self.state == "won" and self.end_t > .9:
-            ui.title(surf, "YOU ESCAPED!", "He'll calm down after his coffee... probably.")
-            ui.text(surf, "Enter - next: COFFEE TIME (the kitchen)        R - play again",
+            ui.title(surf, "YOU ESCAPED!", "He'll calm down after his karak... probably.")
+            ui.text(surf, "Enter - on to level 2: the kitchen      R - play again      Esc - menu",
                     (VIEW_W // 2, VIEW_H // 2 + 18), size=16, center=True, color=(255, 226, 120))

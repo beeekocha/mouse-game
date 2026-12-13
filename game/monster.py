@@ -14,6 +14,8 @@ How he hunts you:
   - if he catches you: TICKLE - he squashes you against his belly and jiggles it (the level runs that,
     you lose a heart).
   - a booger in the eye dazes him for a moment (then he's wiser for a few seconds).
+  - her tail whip makes him flinch and stumble back; the SPIN finisher dazes him (with the same
+    few seconds of being wiser afterwards). Rolling through him = he can't grab her.
 
 The level reads `events` after every update: ("stomp",), ("boom",), ("pound", x, y), ("smash_prop", prop),
 ("caught",), ("say", text).
@@ -65,6 +67,9 @@ class Monster:
         self.push_t, self.detour_t, self.detour = 0.0, 0.0, (0.0, 0.0)
         self.smash_prop = None
         self.daze_immune, self.goo_t = 0.0, 0.0
+        self.hit_flash, self.knock = 0.0, (0.0, 0.0)   # whipped: white flash + stumbling back
+        self.roll_grace = 0.0                       # she just rolled through him: he can't grab her yet
+        self._whites = {}
         self.wander = None
         self.hit_done = False
         meta = self.anims["smash"]["down"].extra
@@ -122,6 +127,25 @@ class Monster:
         self._snd("grunt")
         return True
 
+    def whipped(self, spin, fx, fy):
+        """her tail whip landed (from fx, fy). False if it can't touch him right now"""
+        if self.busy or self.state in ("land",) or self.z > 12:
+            return False
+        self.hit_flash = .1
+        dx, dy = self.x - fx, self.y - fy
+        d = math.hypot(dx, dy) or 1
+        self.knock = (dx / d * (110 if spin else 70), dy / d * (80 if spin else 50))
+        if spin and self.daze_immune <= 0 and self.state != "dazed":
+            self.daze_immune = 4.5
+            self.daze(1.3)
+            self.say(random.choice(["OW!  MY TAIL!", "OOF!", "...did you just SPIN at me?!"]))
+            self._snd("grunt")
+        elif self.state in ("chase", "search", "windup", "idle"):
+            self.play("dazed", force=True)
+            self.set("flinch", .28)                         # stagger: cancels a wind-up
+            self.aware, self.last_heard = True, (fx, fy)
+        return True
+
     def daze(self, secs):
         self.play("dazed")
         self.set("dazed", secs)
@@ -165,6 +189,12 @@ class Monster:
         self.smash_cd = max(0.0, self.smash_cd - dt)
         self.daze_immune = max(0.0, self.daze_immune - dt)
         self.goo_t = max(0.0, self.goo_t - dt)
+        self.hit_flash = max(0.0, self.hit_flash - dt)
+        self.roll_grace = max(0.0, self.roll_grace - dt)
+        kx, ky = self.knock
+        if abs(kx) + abs(ky) > 1 and self.z <= 0:
+            self.x, self.y = room.move(self.x, self.y, kx * dt, ky * dt, BOX)
+            self.knock = (kx * (1 - 9 * dt), ky * (1 - 9 * dt))
         self.timer -= dt
         self._advance(dt)
         getattr(self, "_" + self.state)(dt, room, mouse)
@@ -180,7 +210,10 @@ class Monster:
         return hears, d
 
     def _caught(self, mouse):
-        if mouse.hidden or mouse.pinned or mouse.invuln > 0 or mouse.z > 14 or mouse.hop:
+        if getattr(mouse, "action", None) == "roll":
+            self.roll_grace = .4
+        if (mouse.hidden or mouse.pinned or mouse.invuln > 0 or self.roll_grace > 0 or mouse.z > 14
+                or mouse.hop):
             return False
         if abs(mouse.x - self.x) < 26 and abs(mouse.y - self.y) < 14:
             self.events.append(("caught",))
@@ -271,6 +304,11 @@ class Monster:
     def _dazed(self, dt, room, mouse):
         self.play("dazed")
         if self.timer <= 0:
+            self.set("chase")
+
+    def _flinch(self, dt, room, mouse):
+        if self.timer <= 0:
+            self.charge_cd = max(self.charge_cd, .6)
             self.set("chase")
 
     def _chase(self, dt, room, mouse):
@@ -373,6 +411,11 @@ class Monster:
         surf.blit(shadow, (x - sw // 2, y - 9 + (20 - sh) // 2))
         ox, oy = self.origin
         surf.blit(img, (x - ox, y - oy - round(self.z)))
+        if self.hit_flash > 0:                              # whipped: flash white
+            if id(img) not in self._whites:
+                self._whites[id(img)] = pygame.mask.from_surface(img).to_surface(
+                    setcolor=(255, 255, 255, 160), unsetcolor=(0, 0, 0, 0))
+            surf.blit(self._whites[id(img)], (x - ox, y - oy - round(self.z)))
         if self.goo_t > 0 and splat is not None and self.facing != "up":
             fx, fy = self.eye[self.facing]                  # one of his red eyes
             surf.blit(splat, (x + fx - 8, y + fy - 8 - round(self.z)))

@@ -1,13 +1,16 @@
 """
 Level 2 - the kitchen (top-down 3/4 view, same pixel style and helpers as the bedroom).
-She runs in here to make him COFFEE. He follows her in (through the door - not by opening it).
+She runs in here to make him KARAK (strong tea boiled with milk, cardamom and sugar).
+He follows her in (through the door - not by opening it).
 
 Writes to assets/rooms/kitchen/ (loaded by the game):
   kitchen_bg.png        480x320 background: walls, checkered tile floor, mat, window, clock... (never covers anyone)
   prop_<name>.png       furniture sprites, drawn in depth order with the mice
-  overlays              coffee grinder (crank turning), running tap, coffee pot on the stove (cold / brewing /
-                        ready), burner flame, the door (open / shut / smashed in)
-  item_* / fx_*         carried things (coffee mug) and the mug on the floor (full -> empty), cheese crumb
+  overlays              brass mortar + pestle (pounding cardamom), running tap, the karak pan on the stove
+                        (empty / water / tea boiling / milk boiling / ready, foaming up), burner flame,
+                        the door (open / shut / smashed in)
+  item_* / fx_*         carried things (glass of karak, milk bottle), the glass on the floor (full -> empty),
+                        cheese crumb
   kitchen.json          where every prop goes + its solid footprint + the spots the level script uses
 and to previews/rooms/:
   kitchen.png (+ _x2)   the room with everything in place
@@ -46,9 +49,10 @@ ENAMEL, ENAMEL_SH, ENAMEL_HI = (240, 238, 230), (198, 196, 190), (255, 255, 250)
 MINT, MINT_SH, MINT_HI, MINT_DK = (172, 214, 196), (132, 178, 160), (206, 236, 222), (104, 150, 134)
 STEEL, STEEL_SH, STEEL_HI, STEEL_DK = (178, 186, 196), (138, 146, 158), (222, 228, 236), (96, 102, 114)
 BLACK, BLACK_HI = (44, 40, 44), (84, 80, 86)
-COFFEE, COFFEE_SH, CREMA = (92, 56, 36), (60, 34, 22), (176, 120, 72)
-BEAN, BEAN_SH = (110, 66, 40), (74, 42, 26)
-BURLAP, BURLAP_SH, BURLAP_HI = (204, 172, 120), (164, 132, 86), (226, 200, 150)
+TEA, TEA_SH, TEA_HI = (150, 64, 36), (108, 42, 22), (186, 96, 58)          # strong black tea
+KARAK, KARAK_SH, FOAM = (206, 148, 92), (168, 110, 64), (244, 228, 202)    # ...boiled up with milk
+CARDAMOM, CARDAMOM_SH = (156, 182, 100), (106, 136, 64)
+MILK, MILK_SH = (250, 250, 244), (216, 216, 208)
 FLAME, FLAME_HI = (96, 140, 255), (190, 220, 255)
 WATER, WATER_HI = (150, 205, 246), (226, 244, 255)
 CLOTH_A, CLOTH_B = (240, 236, 228), (214, 86, 78)
@@ -97,7 +101,7 @@ def draw_fridge():
 
 
 def draw_counter_grinder():
-    """wooden counter cabinet; a bag of coffee beans on top (the grinder itself is an overlay)"""
+    """wooden counter cabinet; a tin of loose tea + a sugar jar on top (the mortar itself is an overlay)"""
     c = PC(66, 56)
     solid_box(c, 0, 0, 66, 16, 54, WD["lt"], WD["hi"], WD["md"], WD["md"], WD["dk"])
     c.paint(R(1, 1, 65, 3), (214, 168, 120))                               # butcher-block top edge
@@ -110,37 +114,43 @@ def draw_counter_grinder():
         c.paint(R(kx, 33, kx + 2, 37), BRASS)
         c.paint({(kx, 33)}, BRASS_HI)
     face(c, 2, 52, 64, 56, WD["dk"])                                       # toe kick
-    # bag of beans, top right
-    bag = c.poly([(46, 12), (47, 0), (60, 0), (62, 12)], smooth=0)
-    c.blob(bag, BURLAP, BURLAP_SH, depth=1)
-    c.paint({(x, 0) for x in range(47, 61)} | {(x, 1) for x in range(48, 60, 2)}, BURLAP_SH)
-    face(c, 49, 4, 59, 10, COFFEE, sh=COFFEE_SH)                           # label
-    c.paint({(51, 6), (52, 7), (54, 6), (55, 7), (57, 6)}, CREMA)
-    for bx, by in ((41, 11), (43, 13), (38, 12)):                          # spilled beans
-        c.paint({(bx, by), (bx + 1, by)}, BEAN)
-        c.paint({(bx, by + 1)}, BEAN_SH)
+    # tin of loose black tea (red, gold bands, a tea leaf on the front), left end of the counter
+    face(c, 6, 2, 18, 13, RED, hi=RED_HI, sh=RED_SH)
+    face(c, 5, 0, 19, 3, BRASS, hi=BRASS_HI, sh=BRASS_SH)                  # lid
+    c.paint(R(7, 11, 18, 12), BRASS)
+    c.blob(c.ellipse(12, 7, 2.6, 1.8), LEAF, LEAF_SH, depth=1)             # tea leaf
+    c.paint({(10, 8), (11, 7), (13, 6)}, LEAF_SH)
+    # little sugar jar
+    face(c, 22, 5, 28, 13, GLASS, hi=GLASS_HI, sh=GLASS_SH)
+    c.paint(R(23, 8, 27, 12), (252, 250, 246))
+    face(c, 21, 3, 29, 6, BLUE, sh=BLUE_SH)
+    for bx, by in ((33, 11), (35, 13), (30, 12)):                          # spilled cardamom pods
+        c.paint({(bx, by), (bx + 1, by)}, CARDAMOM)
+        c.paint({(bx + 1, by + 1)}, CARDAMOM_SH)
     return c
 
 
-def draw_grinder(frame):
-    """box coffee grinder with a crank on top; frame 0..3 = the crank going round"""
+def draw_mortar(frame):
+    """brass mortar + pestle for crushing the cardamom; frame 0..3 = pestle up, coming down, BONK, back up"""
     c = PC(26, 34)
-    face(c, 4, 16, 22, 33, WD["lt"], hi=WD["hi"], sh=WD["md"])             # wooden box
-    face(c, 8, 26, 18, 31, WD["md"], sh=WD["dk"])                          # little drawer
-    c.paint({(12, 28), (13, 28)}, BRASS)
-    face(c, 6, 11, 20, 17, STEEL, hi=STEEL_HI, sh=STEEL_SH)                # hopper
-    c.paint(R(8, 12, 18, 14), BEAN)
-    c.paint({(9, 12), (12, 13), (15, 12)}, BEAN_SH)
-    c.paint(R(12, 6, 14, 11), STEEL_DK)                                    # crank shaft
-    a = frame / 4 * 2 * math.pi
-    ex, ey = 13 + round(7 * math.cos(a)), 6 + round(3 * math.sin(a))
-    arm = set()
-    for i in range(9):
-        t = i / 8
-        arm.add((round(13 + (ex - 13) * t), round(6 + (ey - 6) * t)))
-    c.paint({(x, y + 1) for x, y in arm}, "K")
-    c.paint(arm, STEEL)
-    c.blob(c.ellipse(ex + .5, ey - 1.5, 2, 2), RED, RED_SH, depth=1)       # knob
+    lift = [8, 4, 0, 3][frame]
+    body = c.poly([(5, 21), (21, 21), (19, 28), (16, 30), (10, 30), (7, 28)], smooth=1)
+    c.blob(body, BRASS, BRASS_SH, depth=1)
+    face(c, 9, 29, 17, 33, BRASS_SH, hi=BRASS)                             # foot
+    c.paint({(7, y) for y in range(23, 27)} | {(8, 27)}, BRASS_HI)         # shine
+    mouth = c.ellipse(13, 21, 7.5, 2.4)
+    c.paint(c.outline_of(mouth), "K")
+    c.paint(mouth, darker(BRASS_SH, .7))
+    c.paint({(10, 21), (11, 22), (14, 21), (16, 22)}, CARDAMOM)            # crushed pods inside
+    c.paint({(12, 21), (15, 22)}, CARDAMOM_SH)
+    # the pestle: a fat brass stick leaning right, its bottom end down in the bowl
+    stick, _ = c.tube((13, 23 - lift), (15, 16 - lift), (17, 10 - lift), (19, 4 - lift), r_start=1.7, r_end=2.3)
+    stick = {(x, y) for x, y in stick if y <= 21 and 0 <= y}
+    c.blob(stick, BRASS, BRASS_SH, depth=1)
+    c.paint({(x, y) for x, y in stick if (x + y) % 9 == 0}, BRASS_HI)
+    if frame == 2:                                                          # BONK: bits of cardamom fly out
+        c.paint({(4, 17), (5, 15), (21, 16), (22, 18), (8, 14)}, CARDAMOM)
+        c.paint({(3, 16), (20, 14)}, CARDAMOM_SH)
     return c
 
 
@@ -174,32 +184,49 @@ def draw_stove():
 
 
 def draw_pot(state, frame=0):
-    """moka pot on the left burner. state: cold / brewing (steam wisps) / ready (bubbling over, lots of steam)"""
+    """the karak pan on the left burner (steel saucepan, long black handle).
+    state: empty / water / tea (dark, boiling) / milk (caramel, boiling) / ready (foam rising over the rim)"""
     c = PC(26, 40)
-    base = c.poly([(7, 39), (9, 29), (17, 29), (19, 39)], smooth=0)        # bottom chamber
-    c.blob(base, SILVER, SILVER_SH, depth=1)
-    face(c, 8, 27, 18, 30, SILVER_SH)                                      # waist
-    top = c.poly([(8, 27), (10, 18), (16, 18), (18, 27)], smooth=0)
-    c.blob(top, SILVER, SILVER_SH, depth=1)
-    c.paint({(10, 30), (10, 31), (10, 32), (11, 20), (11, 21)}, SILVER_HI)
-    lid = c.ellipse(13, 17, 3.6, 1.6)
-    c.blob(lid, SILVER_HI, SILVER, depth=1)
-    c.blob(c.ellipse(13, 15, 1.2, 1.2), BLACK, BLACK, depth=1)
-    spout = c.poly([(8, 20), (4, 17), (5, 16), (9, 19)], smooth=0)
-    c.blob(spout, SILVER, SILVER_SH, depth=1)
-    handle = c.poly([(18, 20), (23, 21), (22, 27), (18, 26)], smooth=0) - c.poly([(19, 22), (21, 22), (21, 25), (19, 25)], smooth=0)
+    body = c.poly([(4, 28), (20, 28), (19, 37), (5, 37)], smooth=0)
+    c.blob(body, STEEL, STEEL_SH, depth=1)
+    c.paint({(5, y) for y in range(30, 36)} | {(6, y) for y in range(30, 33)}, STEEL_HI)
+    handle = c.poly([(20, 29), (25, 27), (25, 29), (20, 31)], smooth=0)
     c.blob(handle, BLACK, BLACK, depth=1)
-    if state in ("brewing", "ready"):
-        n = 2 if state == "brewing" else 4
+    c.paint({(22, 28), (23, 28)}, BLACK_HI)
+    mouth = c.ellipse(12, 28, 8, 2.6)
+    c.paint(c.outline_of(mouth), "K")
+    rim = c.outline_of(mouth)
+    inside = mouth
+    liquid = {"empty": None, "water": (WATER, WATER_HI), "tea": (TEA, TEA_HI),
+              "milk": (KARAK, FOAM), "ready": (KARAK, FOAM)}[state]
+    if liquid is None:
+        c.paint(inside, STEEL_DK)
+        c.paint({(x, y) for x, y in inside if y > 28}, STEEL_SH)
+    else:
+        col, hi = liquid
+        c.paint(inside, col)
+        rnd = random.Random(frame * 5 + len(state))
+        if state in ("tea", "milk", "ready"):                               # rolling boil
+            for _ in range(5 if state != "tea" else 4):
+                bx, by = rnd.randint(7, 17), rnd.randint(27, 29)
+                c.paint({(bx, by), (bx + 1, by)}, hi)
+        else:
+            c.paint({(8, 27), (9, 27)}, hi)
+    c.paint(rim, STEEL_DK)
+    if state == "ready":                                                    # foam climbing over the rim
+        foam = c.ellipse(12, 26 - frame, 8.5, 3.2 + frame * .4)
+        c.blob(foam, FOAM, KARAK, depth=1)
+        c.paint({(x, y) for x, y in foam if y >= 27 - frame and (x + y) % 3 == 0}, KARAK)
+        c.paint({(5, 29), (5, 30), (19, 29), (19, 30), (19, 31)}, FOAM)     # drips down the side
+    if state in ("tea", "milk", "ready"):
+        n = {"tea": 2, "milk": 3, "ready": 4}[state]
         rnd = random.Random(frame * 7 + n)
-        for i in range(n):                                                 # steam puffs from the spout
-            sx = 4 + rnd.randint(-2, 2) - i
-            sy = 12 - i * 3 - frame
-            puff = c.ellipse(sx, sy, 1.8 + i * .3, 1.5)
+        for i in range(n):                                                  # steam
+            sx = 10 + rnd.randint(-4, 4) + i
+            sy = 20 - i * 4 - frame * 2
+            puff = c.ellipse(sx, sy, 1.8 + i * .4, 1.5)
             c.paint(c.outline_of(puff), (200, 200, 204))
             c.paint(puff, (248, 248, 250))
-        if state == "ready":
-            c.paint({(8, 21), (7, 22), (8, 23)}, COFFEE)                   # bubbling over the spout
     return c
 
 
@@ -270,7 +297,7 @@ def draw_shelf():
     for y in (26, 50, 74):                                                 # the shelves
         face(c, 3, y, 59, y + 4, WD["lt"], hi=WD["hi"], sh=WD["md"])
     # top shelf: jars of rice, beans, sugar
-    for jx, fill in ((7, CREAM), (22, BEAN), (37, (250, 250, 250))):
+    for jx, fill in ((7, CREAM), (22, TEA), (37, (250, 250, 250))):
         face(c, jx, 10, jx + 12, 26, GLASS, sh=GLASS_SH)
         c.paint(R(jx + 1, 15, jx + 11, 25), fill)
         face(c, jx - 1, 8, jx + 13, 11, RED, sh=RED_SH)
@@ -393,38 +420,53 @@ def draw_bin():
 
 
 # ---- carried things / fx
+def _tea_glass(c, x0, y0, w, h, fill_from):
+    """small waisted tea glass (istikana) at (x0, y0) w x h; karak from row fill_from down (None = empty)"""
+    mid = y0 + h * .5
+    glass = c.poly([(x0, y0), (x0 + w, y0), (x0 + w - 1.5, mid), (x0 + w, y0 + h), (x0, y0 + h), (x0 + 1.5, mid)],
+                   smooth=1)
+    ol = c.outline_of(glass)
+    c.paint(glass, GLASS)
+    if fill_from is not None:
+        tea = {(x, y) for x, y in glass if y >= fill_from}
+        c.paint(tea, KARAK)
+        c.paint({(x, y) for x, y in tea if x >= x0 + w - 3}, KARAK_SH)
+        c.paint({(x, y) for x, y in tea if y == fill_from}, FOAM)
+    else:
+        c.paint({(x, y) for x, y in glass if y >= y0 + h - 2}, darker(KARAK, .9))   # last drops
+    c.paint({(x0 + 2, y) for y in range(y0 + 2, y0 + h - 1)}, GLASS_HI)
+    c.paint(ol, "K")
+    c.paint({(x, y) for x, y in ol if y <= y0}, BRASS_SH)                    # gold rim
+    return glass
+
+
 def draw_mug_item():
-    """mug of hot coffee (carried on her head) with a wisp of steam"""
+    """a glass of hot karak (carried on her head) with a wisp of steam"""
     c = PC(16, 18)
-    face(c, 2, 6, 12, 17, RED, hi=RED_HI, sh=RED_SH)
-    c.paint(R(3, 7, 11, 9), COFFEE)
-    c.paint({(4, 7), (5, 7)}, CREMA)
-    handle = R(12, 9, 15, 14) - R(12, 10, 14, 13)
-    c.paint(handle, RED_SH)
-    c.paint(c.outline_of(handle) - R(2, 6, 12, 17), "K")
-    for i, (x, y) in enumerate(((6, 4), (7, 3), (6, 2), (7, 1), (8, 0))):
+    _tea_glass(c, 4, 6, 8, 11, 8)
+    for x, y in ((7, 4), (8, 3), (7, 2), (8, 1), (9, 0)):
         c.paint({(x, y)}, (250, 250, 250))
     return c
 
 
 def draw_mug_floor(level):
-    """the mug put down on the floor for him: level 2 full, 1 half, 0 empty"""
+    """the glass of karak put down on the floor for him, on a little saucer: 2 full, 1 half, 0 empty"""
     c = PC(18, 20)
-    face(c, 2, 6, 14, 19, RED, hi=RED_HI, sh=RED_SH)
-    inside = R(3, 7, 13, 10)
-    c.paint(inside, darker(RED_SH, .7))
-    if level == 2:
-        c.paint(inside, COFFEE)
-        c.paint({(4, 7), (5, 7), (8, 8)}, CREMA)
-    elif level == 1:
-        c.paint(R(3, 9, 13, 10), COFFEE)
-    handle = R(14, 9, 17, 15) - R(14, 10, 16, 14)
-    c.paint(handle, RED_SH)
-    c.paint(c.outline_of(handle) - R(2, 6, 14, 19), "K")
-    sprite(c, 5, 12, [".KK.KK.",
-                      "KhhKhhK",
-                      ".KhhhK.",
-                      "..KhK.."], {"K": (250, 236, 230), "h": (250, 236, 230)})   # a little heart on it
+    saucer = c.ellipse(9, 17.5, 8, 2.2)
+    c.blob(saucer, CREAM, CREAM_SH, depth=1)
+    _tea_glass(c, 4, 4, 10, 13, {2: 6, 1: 11, 0: None}[level])
+    return c
+
+
+def draw_milk():
+    """a little glass bottle of milk with a blue cap (carried on her head)"""
+    c = PC(12, 18)
+    bottle = c.poly([(4, 3), (7, 3), (7, 6), (9, 8), (9, 17), (2, 17), (2, 8), (4, 6)], smooth=1)
+    c.blob(bottle, MILK, MILK_SH, depth=1)
+    c.paint({(3, y) for y in range(9, 16)}, (255, 255, 255))
+    face(c, 3, 1, 8, 4, BLUE, hi=BLUE_HI, sh=BLUE_SH)                       # cap
+    face(c, 2, 10, 9, 14, BLUE, sh=BLUE_SH)                                 # label
+    c.paint({(5, 11), (6, 12), (4, 12)}, MILK)
     return c
 
 
@@ -557,8 +599,8 @@ PROPS = [
 UNSMASHABLE = ["fridge", "counter_grinder", "stove", "sink", "shelf"]
 BREAKABLE = {"table": "crumbs:1", "chair_l": None, "chair_r": None, "flour": "flour", "bin": "crumbs:1", "crate": "crumbs:3"}
 
-GRINDER_POS = (160, 24)       # world top-left of the grinder overlay (on the counter)
-POT_POS = (196, 10)           # moka pot on the stove's left burner
+GRINDER_POS = (160, 24)       # world top-left of the mortar overlay (on the counter)
+POT_POS = (196, 10)           # the karak pan on the stove's left burner
 FLAME_POS = (195, 34)
 TAP_POS = (288, 40)
 
@@ -686,14 +728,23 @@ def main():
         props.append({"name": name, "image": f"prop_{name}.png", "pos": [x, y], "solid": list(solid),
                       "base": solid[3]})
 
-    grinder = [f"grinder_{i}.png" for i in range(4)]
+    grinder = [f"mortar_{i}.png" for i in range(4)]
     for i, f in enumerate(grinder):
-        save(draw_grinder(i).image(), f)
-    pot = ["pot_cold.png", "pot_brew_0.png", "pot_brew_1.png", "pot_ready_0.png", "pot_ready_1.png"]
-    save(draw_pot("cold").image(), pot[0])
+        save(draw_mortar(i).image(), f)
+    for old in ROOM.glob("grinder_*.png"):
+        old.unlink()
+    # pot frames: 0 empty, 1-2 tea boiling, 3-4 ready (foaming over), 5-6 milk boiling, 7 water
+    pot = ["pot_empty.png", "pot_tea_0.png", "pot_tea_1.png", "pot_ready_0.png", "pot_ready_1.png",
+           "pot_milk_0.png", "pot_milk_1.png", "pot_water.png"]
+    save(draw_pot("empty").image(), pot[0])
     for i in range(2):
-        save(draw_pot("brewing", i).image(), pot[1 + i])
+        save(draw_pot("tea", i).image(), pot[1 + i])
         save(draw_pot("ready", i).image(), pot[3 + i])
+        save(draw_pot("milk", i).image(), pot[5 + i])
+    save(draw_pot("water").image(), pot[7])
+    for old in ("pot_cold.png", "pot_brew_0.png", "pot_brew_1.png"):
+        (ROOM / old).unlink(missing_ok=True)
+    save(draw_milk().image(), "item_milk.png")
     flame = [f"flame_{i}.png" for i in range(2)]
     for i, f in enumerate(flame):
         save(draw_flame(i).image(), f)
@@ -715,7 +766,6 @@ def main():
         "size": [W, H],
         "background": "kitchen_bg.png",
         "floor": [SIDE, TOP, W - SIDE, BOTTOM],
-        "hint": "WASD move  J tail whip (x3)  K roll  F mega sneeze  Space jump  E use / hold  R retry",
         "note": "solid = floor footprint [x0, y0, x1, y1]; props and actors are drawn in order of their front edge "
                 "(base); overlays are drawn right after the prop they are attached to; decor is wall stuff",
         "props": props,
@@ -730,7 +780,7 @@ def main():
         "surfaces": {"rug": [297, 104, 36, 9]},
         "decor": {"door": {"pos": list(DOOR_POS), "frames": doors}},
         "light": {"sunbeam": "sunbeam.png"},
-        "fx": {"key_e": "fx_key_e.png", "mug": "item_mug.png", "crumb": "item_crumb.png",
+        "fx": {"key_e": "fx_key_e.png", "mug": "item_mug.png", "milk": "item_milk.png", "crumb": "item_crumb.png",
                "mug_floor_0": mug_floor[0], "mug_floor_1": mug_floor[1], "mug_floor_2": mug_floor[2],
                "door_closed": "door_closed.png"},
         "spots": {
@@ -739,6 +789,7 @@ def main():
             "her_landing": [150, 122],
             "monster_land": [86, 200],
             "her_fight_start": [330, 210],
+            "fridge": {"use_from": [72, 94, 126, 118], "icon": [94, 6]},
             "grinder": {"use_from": [128, 92, 194, 118], "icon": [168, 2]},
             "stove": {"use_from": [196, 92, 254, 118], "icon": [218, 0], "bar": [223, 6]},
             "sink": {"use_from": [258, 92, 336, 118], "icon": [292, 22]},
@@ -746,7 +797,7 @@ def main():
     }
     (ROOM / "kitchen.json").write_text(json.dumps(data, indent=2))
 
-    # preview: everything in place, coffee brewing
+    # preview: everything in place, karak boiling
     prev = bg.copy()
     prev.alpha_composite(Image.open(ROOM / "sunbeam.png"))
     prev.alpha_composite(Image.open(ROOM / "door_closed.png"), DOOR_POS)
@@ -754,10 +805,10 @@ def main():
         img, x, y = sprites[p["name"]]
         prev.alpha_composite(img, (x, y))
         if p["name"] == "counter_grinder":
-            prev.alpha_composite(Image.open(ROOM / grinder[0]), GRINDER_POS)
+            prev.alpha_composite(Image.open(ROOM / grinder[2]), GRINDER_POS)
         if p["name"] == "stove":
             prev.alpha_composite(Image.open(ROOM / flame[0]), FLAME_POS)
-            prev.alpha_composite(Image.open(ROOM / pot[1]), POT_POS)
+            prev.alpha_composite(Image.open(ROOM / pot[5]), POT_POS)
         if p["name"] == "sink":
             prev.alpha_composite(Image.open(ROOM / tap[0]), TAP_POS)
     prev.save(PREV / "kitchen.png")

@@ -34,7 +34,7 @@ KEYS_ROLL = (pygame.K_k, pygame.K_l)            # level 2: dodge roll
 KEYS_DEBUG = (pygame.K_F1,)
 KEYS_RESTART = (pygame.K_r,)
 
-HINT = "WASD move  Shift run  Ctrl/C sneak  Space jump (x2!)  F sneeze  E use  R retry  Shift+R restart"
+HINT = "WASD move  Shift run  C sneak  Space jump  J whip  K roll  F sneeze  E use  R retry  Esc menu"
 
 
 def held(keys, group):

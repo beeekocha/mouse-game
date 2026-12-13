@@ -5,8 +5,9 @@ import json
 import pygame
 
 from settings import ROOMS_DIR, VIEW_W, VIEW_H, FEET_HW, FEET_UP, FEET_DOWN, HINT
+import ui
 
-HINT_COL = (176, 140, 110)
+HINT_COL = (236, 220, 196)
 
 
 def load(folder, file):
@@ -91,7 +92,7 @@ class Room:
 
         self.unsmashable = set(data.get("unsmashable", []))   # furniture the monster can't break
         self.breakable = data.get("breakable", {})              # name -> what's inside when it breaks
-        self.hint = pygame.font.Font(None, 15).render(data.get("hint", HINT), False, HINT_COL)
+        self.hint = ui.render(data.get("hint", HINT), HINT_COL, 15)
 
     # ------------------------------------------------------------ collisions
     FEET = (FEET_HW, FEET_UP, FEET_DOWN)
@@ -164,8 +165,12 @@ class Room:
     def draw_hint(self, surf):
         """controls line on the bottom wall (drawn last, so the night doesn't hide it)"""
         y1 = self.floor[3]
-        surf.blit(self.hint, ((VIEW_W - self.hint.get_width()) // 2,
-                              y1 + (VIEW_H - y1 - self.hint.get_height()) // 2 + 1))
+        x = (VIEW_W - self.hint.get_width()) // 2
+        y = y1 + (VIEW_H - y1 - self.hint.get_height()) // 2 + 1
+        strip = pygame.Surface((self.hint.get_width() + 12, 11), pygame.SRCALPHA)
+        strip.fill((14, 10, 8, 190))
+        surf.blit(strip, (x - 6, y - 2))
+        surf.blit(self.hint, (x, y))
 
     def draw(self, surf, actors, debug=False):
         surf.blit(self.bg, (0, 0))

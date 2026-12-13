@@ -148,6 +148,20 @@
       ],
       "ms": 520
     },
+    "husband_cuddle": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "ms": 520,
+      "frames": [
+        "bed_husband_cuddle_0.png",
+        "bed_husband_cuddle_1.png",
+        "bed_husband_cuddle_2.png",
+        "bed_husband_cuddle_3.png"
+      ]
+    },
     "husband_rolled": {
       "attach": "bed",
       "pos": [
@@ -239,6 +253,20 @@
       ],
       "frames": [
         "bed_wife_gone.png"
+      ]
+    },
+    "wife_squeezed": {
+      "attach": "bed",
+      "pos": [
+        188,
+        8
+      ],
+      "frames": [
+        "bed_wife_squeezed_0.png",
+        "bed_wife_squeezed_1.png",
+        "bed_wife_squeezed_2.png",
+        "bed_wife_squeezed_3.png",
+        "bed_wife_squeezed_4.png"
       ]
     },
     "clock": {

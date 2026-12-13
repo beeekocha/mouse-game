@@ -1,0 +1,224 @@
+{
+  "background": "morning_bg.png",
+  "floor": [
+    16,
+    64,
+    464,
+    304
+  ],
+  "surfaces": {
+    "rug": [
+      139,
+      189,
+      97,
+      37
+    ]
+  },
+  "props": [
+    {
+      "name": "dresser",
+      "image": "prop_dresser.png",
+      "pos": [
+        22,
+        4
+      ],
+      "solid": [
+        23,
+        64,
+        81,
+        88
+      ],
+      "base": 88
+    },
+    {
+      "name": "sink",
+      "image": "prop_sink.png",
+      "pos": [
+        117,
+        55
+      ],
+      "solid": [
+        117,
+        64,
+        197,
+        111
+      ],
+      "base": 111
+    },
+    {
+      "name": "bed",
+      "image": "prop_bed.png",
+      "pos": [
+        244,
+        4
+      ],
+      "solid": [
+        245,
+        64,
+        347,
+        138
+      ],
+      "base": 138
+    },
+    {
+      "name": "stove",
+      "image": "prop_stove.png",
+      "pos": [
+        350,
+        28
+      ],
+      "solid": [
+        350,
+        64,
+        412,
+        94
+      ],
+      "base": 94
+    },
+    {
+      "name": "board",
+      "image": "prop_board.png",
+      "pos": [
+        363,
+        162
+      ],
+      "solid": [
+        370,
+        192,
+        449,
+        211
+      ],
+      "base": 211
+    },
+    {
+      "name": "plant",
+      "image": "prop_plant.png",
+      "pos": [
+        245,
+        174
+      ],
+      "solid": [
+        250,
+        224,
+        276,
+        236
+      ],
+      "base": 236
+    }
+  ],
+  "overlays": {
+    "duvet": {
+      "frames": [
+        "duvet.png"
+      ],
+      "pos": [
+        244,
+        4
+      ],
+      "attach": "bed"
+    },
+    "pan": {
+      "frames": [
+        "pan.png"
+      ],
+      "pos": [
+        350,
+        32
+      ],
+      "attach": "stove"
+    },
+    "packed": {
+      "frames": [
+        "packed.png"
+      ],
+      "pos": [
+        350,
+        32
+      ],
+      "attach": "stove"
+    },
+    "shirt": {
+      "frames": [
+        "shirt.png"
+      ],
+      "pos": [
+        363,
+        153
+      ],
+      "attach": "board"
+    },
+    "iron": {
+      "frames": [
+        "iron.png"
+      ],
+      "pos": [
+        426,
+        151
+      ],
+      "attach": "board"
+    },
+    "folded": {
+      "frames": [
+        "folded.png"
+      ],
+      "pos": [
+        362,
+        135
+      ],
+      "attach": "board"
+    },
+    "flowers": {
+      "frames": [
+        "flowers.png"
+      ],
+      "pos": [
+        245,
+        167
+      ],
+      "attach": "plant"
+    }
+  },
+  "decor": {
+    "laundry": {
+      "frames": [
+        "laundry.png"
+      ],
+      "pos": [
+        279,
+        183
+      ]
+    },
+    "prints": {
+      "frames": [
+        "prints.png"
+      ],
+      "pos": [
+        325,
+        98
+      ]
+    },
+    "open": {
+      "frames": [
+        "open.png"
+      ],
+      "pos": [
+        416,
+        2
+      ]
+    }
+  },
+  "fx": {
+    "skyline": "skyline.png",
+    "taxi": "taxi.png",
+    "palm": "palm.png"
+  },
+  "spots": {
+    "exit": [
+      406,
+      64,
+      462,
+      110
+    ]
+  },
+  "hint": "A  get ready       R  restart       Esc  menu"
+}

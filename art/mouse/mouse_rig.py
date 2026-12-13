@@ -17,6 +17,7 @@ Pose keys (see NEUTRAL):
   nose        grow (+) / shrink (-) the nose radius in px
   whisk       px the whiskers flick up
   eyes        open | closed | squeeze | wide | x | sly | bliss (^ ^ happy-relieved)
+              | sparkle (big shiny anime eyes, front view) | wink (^ + one sparkly eye, front view)
   blush       pink cheeks (back view: pink butt cheeks)
   sweat       a sweat drop by the head (straining)
   teeth       px the teeth drop;  teeth_len  extra px of tooth length
@@ -326,6 +327,33 @@ def _front_body(b):
     return pts
 
 
+ANIME_EYE = [".KKKKKK.",                # big glossy anime eye, 8x9: K ink (thick upper lid + pupil),
+             "KKKKKKKK",                # W two catch-lights (big top-left, small bottom-right),
+             "KWWKKKKK",                # u / U blue iris getting lighter toward the bottom
+             "KWWKKKuK",
+             "KKKKKuuK",
+             "KuKKuuUK",
+             "KuuuuUUK",
+             ".KuUUWK.",
+             "..KKKK.."]
+ANIME_WINK = ["..KKKK..",               # ^ squeezed shut in a happy wink (thick, so it reads)
+              ".KK..KK.",
+              "KK....KK",
+              "K......K"]
+ANIME_LASH = {(19, 14), (18, 13), (19, 16), (18, 16)}      # two flicks off the outer corner (left eye)
+
+
+def _sparkle_eye(c, left, anchor, rows=ANIME_EYE):
+    """big shiny anime eye (or the ^ of a wink) over the normal eye spot"""
+    x0, y0 = (20, 13) if left else (36, 13)
+    if rows is ANIME_WINK:
+        y0 += 3
+    for col in "KWuU":
+        pts = {(x0 + x, y0 + y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch == col}
+        if pts:
+            c.place(pts, col, anchor=anchor)
+
+
 def _front_eyes(state):
     if state == "closed":
         return {(23, 19), (24, 19), (25, 19), (26, 19)}, {(37, 19), (38, 19), (39, 19), (40, 19)}
@@ -440,14 +468,24 @@ def draw_front(c, P=NEUTRAL, o=0):
         fx, fy = (math.floor(v) for v in _canvas_pt(c, 31.5, 14.5))  # grumpy frown creases
         c.paint({(fx - 1, fy), (fx - 1, fy + 1), (fx + 1, fy - 1), (fx + 1, fy), (fx + 1, fy + 1)}, "g")
     else:
-        el, er = _front_eyes(P["eyes"])
-        c.place(el, "K", anchor=(25, 19)); c.place(er, "K", anchor=(39, 19))
+        if P["eyes"] in ("sparkle", "wink"):                          # anime mode
+            _sparkle_eye(c, True, (25, 19), ANIME_EYE if P["eyes"] == "sparkle" else ANIME_WINK)
+            _sparkle_eye(c, False, (39, 19))
+            if P["eyes"] == "sparkle":
+                c.place(ANIME_LASH, "K", anchor=(25, 19))             # flicky anime lashes
+            c.place(c.mirror(ANIME_LASH, MID), "K", anchor=(39, 19))
+            el = er = set()
+        else:
+            el, er = _front_eyes(P["eyes"])
+            c.place(el, "K", anchor=(25, 19)); c.place(er, "K", anchor=(39, 19))
         if P["lash"] and P["eyes"] in LASH_EYES:
             c.place(_lash(el, -1), "K", anchor=(25, 19)); c.place(_lash(er, 1), "K", anchor=(39, 19))
     if P["blush"]:
         for bx in (21, 39):
             c.place({(bx - 1, 22), (bx, 22), (bx + 1, 22), (bx + 2, 22), (bx + 3, 22), (bx + 4, 22),
                      (bx, 23), (bx + 1, 23), (bx + 2, 23), (bx + 3, 23)}, "r", anchor=(bx + 2, 22))
+            if P["eyes"] in ("sparkle", "wink"):          # anime blush: little / / / strokes over it
+                c.place({(bx, 23), (bx + 1, 22), (bx + 2, 23), (bx + 3, 22), (bx + 4, 23)}, "q", anchor=(bx + 2, 22))
     if P["sweat"]:
         c.place({(46, 9), (45, 10), (46, 10), (45, 11), (46, 11), (47, 11), (46, 12)}, "U", anchor=(46, 10))
         c.place({(47, 10), (47, 12), (46, 13), (45, 12)}, "u", anchor=(46, 10))

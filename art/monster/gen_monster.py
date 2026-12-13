@@ -256,7 +256,7 @@ TIRED = [
     F(280, sx=1.05, sy=.93, bob=2, eyes="sly", sweat=True, teeth=1, tail=(1, 6), flop=(0, 1), whisk=-1),
 ]
 
-# DRINK - head down to the mug on the floor: slurping coffee, eyes shut, happy blush
+# DRINK - head down to the mug on the floor: slurping karak, eyes shut, happy blush
 DRINK = [
     F(260, sx=1.05, sy=.91, bob=5, eyes="closed", blush=True, whisk=1, nose=.4, flop=(0, 3), tail=(2, -2)),
     F(260, sx=1.06, sy=.9, bob=6, eyes="closed", blush=True, whisk=2, nose=.7, flop=(0, 4), tail=(-2, -2)),

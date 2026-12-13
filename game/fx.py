@@ -369,3 +369,158 @@ class Pickup:
         bob = round(math.sin(self.t * 4) * 1.5) if self.z <= 0 else 0
         pygame.draw.ellipse(surf, (60, 44, 36), (round(self.x) - 6, round(self.y) - 3, 12, 4))
         surf.blit(self.img, (round(self.x - self.img.get_width() / 2), round(self.y - self.z - self.img.get_height() - 2 + bob)))
+
+
+# ============================================================================ anime moments (title, her secret move)
+def sunburst(surf, center, angle, colors=((255, 182, 214), (255, 222, 236)), n=16, alpha=255):
+    """the anime 'magical moment' background: rays spinning out of a point"""
+    w, h = surf.get_size()
+    layer = pygame.Surface((w, h), pygame.SRCALPHA)
+    layer.fill(colors[1] + (alpha,))
+    cx, cy = center
+    r = math.hypot(w, h)
+    for i in range(n):
+        a0 = angle + i * 2 * math.pi / n
+        a1 = a0 + math.pi / n
+        pygame.draw.polygon(layer, colors[0] + (alpha,), [(cx, cy), (cx + r * math.cos(a0), cy + r * math.sin(a0)),
+                                                          (cx + r * math.cos(a1), cy + r * math.sin(a1))])
+    surf.blit(layer, (0, 0))
+
+
+def twinkle(surf, x, y, size, color=(255, 255, 255)):
+    """a 4-pointed pixel sparkle (size 1..4)"""
+    x, y = round(x), round(y)
+    if size <= 1:
+        surf.set_at((x, y), color)
+        return
+    pygame.draw.line(surf, color, (x - size, y), (x + size, y))
+    pygame.draw.line(surf, color, (x, y - size), (x, y + size))
+    if size >= 3:
+        pygame.draw.rect(surf, color, (x - 1, y - 1, 3, 3))
+
+
+class Sparkles:
+    """twinkling stars that pop up around a point (or the whole screen) and fade"""
+
+    def __init__(self, rate=12, colors=((255, 255, 255), (255, 236, 140), (255, 190, 225))):
+        self.rate, self.colors, self.items, self.acc = rate, colors, [], 0.0
+
+    def burst(self, x, y, n=14, spread=40):
+        for _ in range(n):
+            a = random.uniform(0, 2 * math.pi)
+            s = random.uniform(30, 120)
+            self.items.append([x, y, math.cos(a) * s, math.sin(a) * s * .8, 0.0, random.uniform(.4, .8),
+                               random.choice(self.colors)])
+
+    def update(self, dt, area=None):
+        """area = (x0, y0, x1, y1): keep popping new ones in there"""
+        if area:
+            self.acc += self.rate * dt
+            while self.acc >= 1:
+                self.acc -= 1
+                x0, y0, x1, y1 = area
+                self.items.append([random.uniform(x0, x1), random.uniform(y0, y1), 0, -6, 0.0,
+                                   random.uniform(.5, 1.1), random.choice(self.colors)])
+        for s in self.items[:]:
+            s[0] += s[2] * dt
+            s[1] += s[3] * dt
+            s[2] *= 1 - 3 * dt
+            s[3] *= 1 - 3 * dt
+            s[4] += dt
+            if s[4] >= s[5]:
+                self.items.remove(s)
+
+    def draw(self, surf):
+        for x, y, _, _, t, life, col in self.items:
+            k = t / life
+            size = 3 if k < .3 else 2 if k < .7 else 1      # pop big, then shrink away
+            twinkle(surf, x, y, size if int(t * 14) % 3 else max(1, size - 1), col)
+
+
+# ---------------------------------------------------------------------------- hearts + stars
+HEART = [".KK.KK.",
+         "KpPKPPK",
+         "KpPPPPK",
+         "KPPPPqK",
+         ".KPPqK.",
+         "..KqK..",
+         "...K..."]
+STAR = ["....K....",
+        "...KZK...",
+        "...KWK...",
+        "KKKKZZKKK",
+        "KZWZZZZzK",
+        ".KZZZZzK.",
+        "..KZZzK..",
+        ".KZzKKzK.",
+        ".KzK..KK.",
+        ".KK......"]
+CHARM_INK = {"K": (26, 22, 24), "P": (240, 72, 124), "p": (255, 168, 200), "q": (186, 40, 88),
+             "Z": (255, 228, 90), "z": (214, 160, 40), "W": (255, 255, 240)}
+
+
+def _pixel_sprite(rows, scale):
+    img = pygame.Surface((len(rows[0]), len(rows)), pygame.SRCALPHA)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                img.set_at((x, y), CHARM_INK[ch])
+    return pygame.transform.scale_by(img, scale) if scale != 1 else img
+
+
+class Charms:
+    """little pixel hearts and stars that pop up around someone, float up wobbling and blink out
+    (the anime 'she's SO cute' effect)"""
+
+    def __init__(self, rate=3.0, heart_share=.5):
+        self.rate, self.heart_share, self.items, self.acc = rate, heart_share, [], 0.0
+        self.sprites = {(kind, s): _pixel_sprite(rows, s) for kind, rows in (("heart", HEART), ("star", STAR))
+                        for s in (1, 2)}
+
+    def _new(self, x, y, vx, vy, life):
+        kind = "heart" if random.random() < self.heart_share else "star"
+        scale = 2 if random.random() < .45 else 1
+        self.items.append(dict(x=x, y=y, vx=vx, vy=vy, t=0.0, life=life, img=self.sprites[(kind, scale)],
+                               small=self.sprites[(kind, 1)], phase=random.uniform(0, 6.3),
+                               wob=random.uniform(4, 10)))
+
+    def burst(self, x, y, n=10, speed=(60, 140), start=0):
+        """fly out of (x, y) - from `start` px out, so they don't cover whoever is in the middle"""
+        for _ in range(n):
+            a = random.uniform(0, 2 * math.pi)
+            s = random.uniform(*speed)
+            self._new(x + math.cos(a) * start, y + math.sin(a) * start * .9,
+                      math.cos(a) * s, math.sin(a) * s * .8 - 20, random.uniform(.9, 1.5))
+
+    def update(self, dt, area=None, around=None):
+        """keep popping new ones in an area = (x0, y0, x1, y1), or around = (x, y, r0, r1): in a ring
+        round someone (so they don't cover her face)"""
+        if area or around:
+            self.acc += self.rate * dt
+            while self.acc >= 1:
+                self.acc -= 1
+                if around:
+                    cx, cy, r0, r1 = around
+                    a, r = random.uniform(0, 2 * math.pi), random.uniform(r0, r1)
+                    x, y = cx + math.cos(a) * r, cy + math.sin(a) * r * .9
+                else:
+                    x0, y0, x1, y1 = area
+                    x, y = random.uniform(x0, x1), random.uniform(y0, y1)
+                self._new(x, y, 0, -random.uniform(14, 26), random.uniform(1.4, 2.4))
+        for p in self.items[:]:
+            p["t"] += dt
+            p["x"] += p["vx"] * dt
+            p["y"] += p["vy"] * dt
+            p["vx"] *= 1 - 2.5 * dt
+            p["vy"] += (-22 - p["vy"]) * min(1, 2.5 * dt)              # settles into a gentle float up
+            if p["t"] >= p["life"]:
+                self.items.remove(p)
+
+    def draw(self, surf):
+        for p in self.items:
+            t, k = p["t"], p["t"] / p["life"]
+            if k > .75 and int(t * 16) % 2:                             # blink out at the end
+                continue
+            img = p["small"] if t < .08 else p["img"]                   # pop in small, then full size
+            x = p["x"] + math.sin(t * 3 + p["phase"]) * p["wob"]
+            surf.blit(img, img.get_rect(center=(round(x), round(p["y"]))))

@@ -12,9 +12,9 @@ telegraphed with red marks on the floor first:
   - TICKLE GRAB red circle right in front of him (when you're close): he lunges - caught = tickled
                 (the level runs the tickling). Unlike level 1, just bumping into him doesn't count.
 PHASE 2 at half grumpiness: he roars, moves faster, attacks more often, sneezes rings, chains charges.
-At 0 he is WORN OUT: sits panting for a while (that's your chance to give him the coffee), then gets
+At 0 he is WORN OUT: sits panting for a while (that's your chance to give him the karak), then gets
 up again a bit grumpy if you didn't.
-The coffee: drink() (slurping), then morph() shrinks him back into his normal self (level runs the timing).
+The karak: drink() (slurping), then morph() shrinks him back into his normal self (level runs the timing).
 
 The level reads `events` after every update (on top of the Monster ones):
   ("slam", x, y, radius)      belly flop landed here (direct hit inside radius + shockwave)
@@ -35,7 +35,7 @@ from settings import HUSBAND_DIR
 MAX_HP = 160
 PHASE2_AT = MAX_HP // 2
 TIRED_SECS = 9.0
-RECOVER_HP = round(MAX_HP * .4)   # he gets back up this grumpy if you don't give him the coffee in time
+RECOVER_HP = round(MAX_HP * .4)   # he gets back up this grumpy if you don't give him the karak in time
 SPEED = {1: 60, 2: 76}
 CHARGE_SPEED = {1: 250, 2: 285}
 ATTACK_CD = {1: (1.5, 2.3), 2: (.8, 1.3)}
@@ -69,7 +69,7 @@ class Boss(Monster):
         self.aim, self.lane = (0.0, 1.0), 0.0
         self.target, self.leap = None, None
         self.push = (0.0, 0.0)
-        self.mode = "monster"               # "husband" once the coffee kicked in
+        self.mode = "monster"               # "husband" once the karak kicked in
         self.morph_k, self.morph_show = 1.0, False
         self.monster_head = self.head_top
         self.hus_anims, self.hus_origin = load_anims(HUSBAND_DIR, "husband_anims.json")
@@ -153,7 +153,7 @@ class Boss(Monster):
         self._emit(("tired",))
 
     def serve(self):
-        """she put the coffee down in front of him: he stops getting up again"""
+        """she put the karak down in front of him: he stops getting up again"""
         self.set("serve")
 
     def drink(self):
@@ -228,7 +228,7 @@ class Boss(Monster):
             self.events.append(("recovered",))
 
     def _serve(self, dt, room, mouse):
-        pass                                                # the level runs the coffee scene
+        pass                                                # the level runs the karak scene
 
     def _drink(self, dt, room, mouse):
         self.play("drink")

@@ -2,8 +2,12 @@
 The husband while he's still in bed, and how grumpy he is getting.
 
 Every different way of waking him (sneeze on him, fart-bounce on him, alarm clock by his ear, splash of
-water, tickle his nose with thread) works ONCE and makes him one step grumpier. Cheese doesn't count:
-he eats it in his sleep.
+water, tickle his nose with thread, tail slap) works ONCE and makes him one step grumpier. Cheese doesn't
+count: he eats it in his sleep. After two of them the level takes over (her secret technique), so in
+play he only ever gets to grumpy 2; 3 and 4 are still here for the cut-scene / testing.
+
+  At the very start he's snuggled up against her, squeezing her in his sleep (cuddle()) -
+  the level makes her wriggle free.
 
   grumpy 0  snoring
          1  *SNORT* - jolts, then snores even louder
@@ -17,10 +21,10 @@ import random
 
 from settings import VIEW_W
 
-WAKE_METHODS = ("booger", "bounce", "clock", "water", "thread")
-TO_TRANSFORM = len(WAKE_METHODS)          # all five
+WAKE_METHODS = ("booger", "bounce", "clock", "water", "thread", "whip")
+TO_TRANSFORM = 5                          # (the level normally steps in long before this)
 OVERLAY = {0: "husband", 1: "husband", 2: "husband_rolled", 3: "husband_hiding", 4: "husband_peek"}
-ALL_OVERLAYS = ("husband", "husband_rolled", "husband_hiding", "husband_peek", "husband_bulge", "husband_torn")
+ALL_OVERLAYS = ("husband", "husband_cuddle", "husband_rolled", "husband_hiding", "husband_peek", "husband_bulge", "husband_torn")
 REACTION = {
     1: ("*SNORT*", "snort", .45),
     2: ("mmh... five more minutes...", "mumble", .35),
@@ -58,17 +62,24 @@ class SleepingHusband:
         self.shake_t, self.shake_amp = 0.0, 0
         self.talk_t = random.uniform(9, 14)
         self.awake = False                  # bursting out (the level hides him)
+        self.cuddling = False               # squeezing her in his sleep (start of the level)
         self.show()
 
     # ------------------------------------------------------------ state
     @property
     def overlay(self):
+        if self.cuddling:
+            return self.room.overlays["husband_cuddle"]
         return self.room.overlays[OVERLAY[min(self.grumpy, 4)]]
 
     def show(self):
         for name in ALL_OVERLAYS:
             self.room.overlays[name].hide()
         self.overlay.show(play=True)
+
+    def cuddle(self, on):
+        self.cuddling = on
+        self.show()
 
     def hide(self):
         for name in ALL_OVERLAYS:
@@ -79,6 +90,8 @@ class SleepingHusband:
     @property
     def head(self):
         x, y = self.room.spots["husband_head"]
+        if self.cuddling:
+            return x + 22, y - 2
         return (x - 12, y - 2) if self.grumpy == 2 else (x - 4, y - 10) if self.grumpy >= 3 else (x, y)
 
     def say(self, text, secs=2.6):
@@ -141,7 +154,7 @@ class SleepingHusband:
         self.zzz = [z for z in self.zzz if z.update(dt)]
 
         # now and then he talks in his sleep
-        if self.grumpy < 3:
+        if self.grumpy < 3 and not self.cuddling:          # (the level does his cuddle mumbling)
             self.talk_t -= dt
             if self.talk_t <= 0:
                 self.talk_t = random.uniform(12, 20)
